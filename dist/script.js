@@ -39,10 +39,10 @@ clayCanvas.width = sceneCanvas.width;
 clayCanvas.height = sceneCanvas.height;
 
 const props = {
-  brush: { element: ritual.querySelector(".tool-brush"), width: 400, side: -1 },
-  roller: { element: ritual.querySelector(".tool-roller"), width: 402, side: 1 },
-  dropper: { element: ritual.querySelector(".tool-dropper"), width: 450, side: 1 },
-  cloth: { element: ritual.querySelector(".tool-cloth"), width: 442, side: 1 }
+  brush: { element: ritual.querySelector(".tool-brush"), width: 300, side: -1 },
+  roller: { element: ritual.querySelector(".tool-roller"), width: 265, side: 1 },
+  dropper: { element: ritual.querySelector(".tool-dropper"), width: 180, side: 1 },
+  cloth: { element: ritual.querySelector(".tool-cloth"), width: 155, side: 1 }
 };
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const narrowScreen = matchMedia("(max-width: 760px)");
@@ -133,21 +133,27 @@ function prepareFaceLayers() {
   const skin = new Path2D("M 1263 170 C 1342 167 1393 209 1408 280 C 1422 318 1425 388 1410 440 C 1390 502 1340 549 1266 553 C 1197 553 1144 522 1120 469 C 1097 420 1099 364 1110 308 C 1117 252 1133 209 1176 185 C 1203 170 1228 168 1263 170 Z");
   const clay = clayCanvas.getContext("2d");
   resetCanvas(clay);
-  clay.setTransform(1, 0, 0, 1, 0, 0);
-  clay.globalAlpha = .94;
-  // Align the cutout's eyes, nose, lips and chin with the same features in the portrait.
-  const maskRows = [[198, 175], [389, 338], [527, 406], [615, 460], [738, 550]];
-  const maskLeft = Math.round(1098 * drawingScale);
-  const maskWidth = Math.round(331 * drawingScale);
-  for (let index = 1; index < maskRows.length; index += 1) {
-    const [sourceTop, portraitTop] = maskRows[index - 1];
-    const [sourceBottom, portraitBottom] = maskRows[index];
-    const top = Math.round(portraitTop * drawingScale);
-    const bottom = Math.round(portraitBottom * drawingScale);
-    clay.drawImage(clayImage, 556, sourceTop, 432, sourceBottom - sourceTop,
-      maskLeft, top, maskWidth, bottom - top);
-  }
-  clay.globalAlpha = 1;
+  // The clay image is generated from this exact portrait, in the same coordinate space.
+  // Keep the original facial features visible instead of stretching a different face.
+  const clayOutline = new Path2D("M 1263 181 C 1325 181 1377 219 1398 278 C 1412 316 1420 373 1407 435 C 1392 507 1342 554 1266 557 C 1197 555 1150 521 1129 469 C 1109 421 1105 364 1117 309 C 1128 255 1149 213 1190 194 C 1214 183 1238 179 1263 181 Z");
+  resetCanvas(trailContext);
+  trailContext.fillStyle = "white";
+  trailContext.filter = "blur(2px)";
+  trailContext.fill(clayOutline);
+  trailContext.globalCompositeOperation = "destination-out";
+  // Feathered openings preserve the portrait's brows, eyelids, nostrils and lips.
+  for (const opening of [
+    "M 1129 299 C 1155 262 1205 257 1236 279 C 1248 294 1251 328 1240 350 C 1219 377 1170 381 1140 359 C 1128 344 1123 317 1129 299 Z",
+    "M 1295 278 C 1326 257 1374 265 1397 296 C 1408 316 1406 346 1393 361 C 1364 383 1317 377 1299 354 C 1288 336 1285 295 1295 278 Z",
+    "M 1233 383 C 1245 376 1282 376 1296 386 C 1307 398 1302 412 1288 418 C 1275 424 1248 420 1236 414 C 1226 408 1224 393 1233 383 Z",
+    "M 1204 445 C 1223 428 1246 427 1266 432 C 1283 426 1311 435 1331 454 C 1342 465 1331 484 1306 491 C 1275 500 1235 495 1210 479 C 1199 470 1195 456 1204 445 Z"
+  ]) trailContext.fill(new Path2D(opening));
+  trailContext.filter = "none";
+  trailContext.globalCompositeOperation = "source-over";
+  clay.drawImage(clayImage, 0, 0, naturalWidth, naturalHeight);
+  clay.globalCompositeOperation = "destination-in";
+  clay.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
+  clay.globalCompositeOperation = "source-over";
 
   const finish = finishCanvas.getContext("2d");
   resetCanvas(finish);

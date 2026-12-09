@@ -152,10 +152,10 @@ section[id] { scroll-margin-top: .5rem; }
   transform-origin: var(--tip-x) var(--tip-y);
   filter: drop-shadow(0 7px 9px rgb(92 52 41 / 12%));
 }
-.tool-brush { --tip-x: 96%; --tip-y: 38%; mask-image: linear-gradient(90deg, transparent, #000 33%); }
-.tool-roller { --tip-x: 5%; --tip-y: 64%; mask-image: linear-gradient(270deg, transparent, #000 33%); }
-.tool-dropper { --tip-x: 2%; --tip-y: 78%; mask-image: linear-gradient(255deg, transparent, #000 35%); }
-.tool-cloth { --tip-x: 18%; --tip-y: 43%; mask-image: linear-gradient(270deg, transparent, #000 33%); }
+.tool-brush { --tip-x: 95%; --tip-y: 50%; }
+.tool-roller { --tip-x: 12%; --tip-y: 50%; }
+.tool-dropper { --tip-x: 8%; --tip-y: 90%; }
+.tool-cloth { --tip-x: 50%; --tip-y: 50%; }
 
 .ritual-story { grid-area: ritual; z-index: 2; pointer-events: none; }
 .is-enhanced .ritual-sequence { height: 420svh; }
