@@ -465,6 +465,16 @@ function renderRitual(now = performance.now()) {
   ritualScrubber.style.setProperty("--seek", (seek * 100).toFixed(2) + "%");
   renderScene(motion ? sceneProgress : (index === 1 ? .489 : stops[index]), view, dock);
   renderComparison(dock, sweep, comparisonTop);
+  // Copy travels through the viewport with the scroll position; it never crossfades.
+  const anchors = [0, .327, .627, .90];
+  let chapterPosition = 0;
+  for (let i = 1; i < anchors.length; i += 1) {
+    chapterPosition += between(progress, anchors[i - 1], anchors[i]);
+  }
+  chapters.forEach((chapter, i) => {
+    const offset = (i - chapterPosition) * view.height * 1.12 - dock * view.height;
+    chapter.style.setProperty("--chapter-y", `${offset.toFixed(2)}px`);
+  });
   showStage(index);
 }
 
