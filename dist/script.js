@@ -36,9 +36,8 @@ clayCanvas.height = sceneCanvas.height;
 
 const props = {
   brush: { element: ritual.querySelector(".tool-brush"), width: 300, side: -1 },
-  roller: { element: ritual.querySelector(".tool-roller"), width: 265, side: 1 },
-  dropper: { element: ritual.querySelector(".tool-dropper"), width: 180, side: 1 },
-  cloth: { element: ritual.querySelector(".tool-cloth"), width: 155, side: 1 }
+  dropper: { element: ritual.querySelector(".tool-dropper"), width: 205, side: 1 },
+  cloth: { element: ritual.querySelector(".tool-cloth"), width: 170, side: 1 }
 };
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const narrowScreen = matchMedia("(max-width: 760px)");
@@ -51,7 +50,7 @@ const stageBreaks = [0, 0.18, 0.49, 0.71];
 const portraitLabels = [
   "Overhead view of a woman resting on a linen treatment bed",
   "A brush follows the forehead and cheeks and leaves rose clay",
-  "Serum falls onto the cheek as a facial roller follows its contour",
+  "Golden serum droplets fall from a glass dropper onto the cheek",
   "A cloth lifts away the clay, revealing the same face with a dewy finish"
 ];
 
@@ -101,8 +100,7 @@ const rightBrushTrack = makeTrack([
   [1379, 270], [1363, 227], [1324, 196], [1277, 195], [1290, 253], [1281, 319],
   [1270, 379], [1302, 408], [1360, 381], [1391, 399], [1376, 452], [1337, 505], [1273, 531]
 ]);
-const rollerTrack = makeTrack([[1353, 486], [1384, 454], [1404, 411], [1391, 378], [1377, 422], [1347, 468]]);
-const dropperTrack = makeTrack([[1411, 367], [1385, 367], [1360, 382], [1363, 387]]);
+const dropperTrack = makeTrack([[1415, 350], [1385, 344], [1368, 350], [1362, 352], [1365, 354]]);
 const clothTrack = makeTrack([
   [1408, 203], [1337, 198], [1260, 200], [1179, 218], [1132, 271],
   [1196, 299], [1288, 309], [1384, 336], [1400, 385], [1335, 415],
@@ -210,9 +208,9 @@ function paintTrail(track, progress, diameter, finish = false) {
 
 function paintSerum(progress, position) {
   const droplets = [
-    { start: .542, end: .584, x: -6, y: 33, size: 5.5 },
-    { start: .552, end: .609, x: -12, y: 51, size: 4.7 },
-    { start: .565, end: .632, x: -18, y: 66, size: 4.1 }
+    { start: .535, end: .581, x: -3, y: 45, size: 5.5 },
+    { start: .558, end: .614, x: -9, y: 58, size: 4.7 },
+    { start: .589, end: .645, x: -15, y: 66, size: 4.1 }
   ];
   droplets.forEach((drop) => {
     if (progress <= drop.start || progress >= drop.end) return;
@@ -385,14 +383,12 @@ function renderScene(progress, view, dock) {
   const plane = placePortrait(view, move, dock);
   const paintFromRight = progress >= .36;
   const brushPoint = trackPoint(paintFromRight ? rightBrushTrack : leftBrushTrack, paintFromRight ? rightPass : leftPass);
-  const rollerPoint = trackPoint(rollerTrack, ease(between(progress, .522, .673)));
-  const dropperPoint = trackPoint(dropperTrack, ease(between(progress, .512, .64)));
+  const dropperPoint = trackPoint(dropperTrack, ease(between(progress, .50, .66)));
   const clothPoint = trackPoint(clothTrack, remove);
   const brushPresence = paintFromRight ? presence(progress, .36, .377, .49, .522) : presence(progress, .193, .225, .343, .36);
   const brushAngle = paintFromRight ? 6 - 17 * Math.sin(rightPass * Math.PI) : -7 + 17 * Math.sin(leftPass * Math.PI);
   placeProp(props.brush, brushPoint, brushPresence, plane, brushAngle, paintFromRight);
-  placeProp(props.roller, rollerPoint, presence(progress, .492, .532, .665, .709), plane, -6 + 18 * Math.sin(progress * 13));
-  placeProp(props.dropper, dropperPoint, presence(progress, .507, .544, .626, .682), plane, -7 + 6 * Math.sin(progress * 18));
+  placeProp(props.dropper, dropperPoint, presence(progress, .49, .53, .665, .708), plane, -3 + 5 * Math.sin(progress * 17));
   placeProp(props.cloth, clothPoint, presence(progress, .69, .728, .885, .933), plane, 5 * Math.sin(remove * 5 * Math.PI));
 
   resetCanvas(sceneContext);
@@ -419,6 +415,11 @@ function renderScene(progress, view, dock) {
     sceneContext.fillStyle=shine; sceneContext.fillRect(brushPoint.x-42,brushPoint.y-42,84,84);
   }
   paintSerum(progress, dropperPoint);
+  // Beads that have landed stay on the cheek until the cloth removes them.
+  for (const [at,x,y,r] of [[.581,1367,399,5],[.614,1358,413,4.5],[.645,1350,425,4]]) {
+    const opacity=ease(between(progress,at,at+.026))*(1-ease(between(progress,.72,.84)));
+    if(opacity>0){ const bead=sceneContext.createRadialGradient(x-1.5,y-1.5,.5,x,y,r);bead.addColorStop(0,"rgba(255,248,225,.95)");bead.addColorStop(.4,"rgba(255,214,142,.6)");bead.addColorStop(1,"rgba(112,69,26,0)");sceneContext.globalAlpha=opacity;sceneContext.fillStyle=bead;sceneContext.beginPath();sceneContext.ellipse(x,y,r*.75,r*1.3,-.15,0,Math.PI*2);sceneContext.fill();sceneContext.globalAlpha=1; }
+  }
   paintRelight(progress);
 }
 
@@ -720,9 +721,9 @@ finder.querySelector('[data-finder-reset]').addEventListener('click',()=>{
 finder.querySelector('[data-finder-book]').addEventListener('click',()=>openTreatment(finderService));
 
 const ingredients = {
-  clay:{num:'01',tag:'THE FIRST TOUCH',title:'Soft as a whisper.',description:'A creamy clay-inspired mask is gently brushed across the skin, making room for a quiet moment before the next step.',caption:'Texture · Silky and creamy',image:'treatment-consultation.webp',alt:'Rose clay mask and serum on a stone ledge'},
-  serum:{num:'02',tag:'A MOMENT OF HYDRATION',title:'A drop of stillness.',description:'A light serum and a slow facial roller bring a sense of rhythm to the ritual. The quiet, deliberate movement is part of the experience.',caption:'Texture · Weightless and fluid',image:'treatment-infusion.webp',alt:'A delicate serum droplet on a cheek'},
-  finish:{num:'03',tag:'THE SOFT FINISH',title:'A gentle return.',description:'A soft cloth lifts the mask and a final layer of care completes the experience, leaving time to enjoy the moment before you leave.',caption:'Texture · Soft and comforting',image:'treatment-facial.webp',alt:'A facial treatment with a soft towel'}
+  clay:{num:'01',tag:'THE FIRST TOUCH',title:'Soft as a whisper.',description:'A creamy clay-inspired mask is gently brushed across the skin, making room for a quiet moment before the next step.',caption:'Texture · Silky and creamy',tool:'tool-brush.webp',image:'treatment-consultation.webp',alt:'Rose clay mask and serum on a stone ledge'},
+  serum:{num:'02',tag:'A MOMENT OF HYDRATION',title:'A drop of stillness.',description:'A light serum descends from the glass dropper, one golden bead at a time. The quiet, deliberate movement is part of the experience.',caption:'Texture · Weightless and fluid',tool:'tool-dropper.webp',image:'treatment-infusion.webp',alt:'A delicate serum droplet on a cheek'},
+  finish:{num:'03',tag:'THE SOFT FINISH',title:'A gentle return.',description:'A soft cloth lifts the mask and a final layer of care completes the experience, leaving time to enjoy the moment before you leave.',caption:'Texture · Soft and comforting',tool:'tool-cloth.webp',image:'editorial-cloth.webp',alt:'A gloved hand holding a soft cloth'}
 };
 const ingredientImage=document.querySelector('[data-ingredient-image]');
 document.querySelectorAll('[data-ingredient]').forEach(button=>button.addEventListener('click',()=>{
@@ -735,6 +736,11 @@ document.querySelectorAll('[data-ingredient]').forEach(button=>button.addEventLi
   document.querySelector('[data-ingredient-caption]').textContent=item.caption;
   ingredientImage.classList.remove('is-changing');
   ingredientImage.src='./assets/'+item.image; ingredientImage.alt=item.alt;
+  const productStage=document.querySelector('[data-product-stage]');
+  productStage.dataset.productStage=button.dataset.ingredient;
+  const tool=productStage.querySelector('[data-ingredient-tool]');
+  tool.classList.remove('is-changing'); tool.src='./assets/'+item.tool;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>tool.classList.add('is-changing')));
   requestAnimationFrame(()=>requestAnimationFrame(()=>ingredientImage.classList.add('is-changing')));
 }));
 
@@ -760,3 +766,50 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches){
     button.addEventListener('pointerleave',()=>{button.style.removeProperty('--mag-x');button.style.removeProperty('--mag-y');});
   });
 }
+
+// Editorial treatment film: scrolling selects the nearest treatment, with chapter navigation as an alternative.
+const film = document.querySelector('[data-treatment-film]');
+const filmChapters = [...film.querySelectorAll('[data-film-chapter]')];
+const filmImages = [...film.querySelectorAll('[data-film-image]')];
+const filmNav = [...film.querySelectorAll('[data-film-nav]')];
+let filmCurrent = 0;
+function setFilmChapter(index) {
+  if (index===filmCurrent) return;
+  filmCurrent=index;
+  filmImages.forEach((img,i)=>img.classList.toggle('is-current',i===index));
+  filmChapters.forEach((chapter,i)=>chapter.classList.toggle('is-current',i===index));
+  filmNav.forEach((button,i)=>{button.classList.toggle('is-current',i===index);if(i===index)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');});
+  film.querySelector('[data-film-number]').textContent=String(index+1).padStart(2,'0');
+  film.style.setProperty('--film-progress',`${(index+1)/filmChapters.length*100}%`);
+}
+filmNav.forEach(button=>button.addEventListener('click',()=>{
+  const index=Number(button.dataset.filmNav);setFilmChapter(index);
+  filmChapters[index].scrollIntoView({block:'center',behavior:reducedMotion.matches?'auto':'smooth'});
+}));
+let editorialFrame=false;
+const interlude=document.querySelector('.cinema-interlude');
+const trustPortrait=document.querySelector('.trust-portrait');
+const visitTimeline=document.querySelector('[data-visit-timeline]');
+const finale=document.querySelector('.cinema-finale');
+function visibleProgress(element){const r=element.getBoundingClientRect();return clamp((innerHeight-r.top)/(innerHeight+r.height));}
+function renderEditorial(){
+  editorialFrame=false;
+  const rect=film.getBoundingClientRect();
+  if(rect.bottom>0&&rect.top<innerHeight){
+    const center=innerHeight*.53;
+    const metrics=filmChapters.map(chapter=>{const r=chapter.getBoundingClientRect();return r.top+r.height/2-center;});
+    const index=metrics.reduce((best,value,i)=>Math.abs(value)<Math.abs(metrics[best])?i:best,0);
+    setFilmChapter(index);
+    if(!reducedMotion.matches){
+      film.style.setProperty('--film-shift',`${Math.max(-22,Math.min(22,-metrics[index]*.025))}px`);
+      filmChapters.forEach((chapter,i)=>chapter.style.setProperty('--chapter-drift',`${Math.max(-15,Math.min(15,metrics[i]*.025))}px`));
+    }
+  }
+  const motion=!reducedMotion.matches;
+  interlude.style.setProperty('--interlude-scale',motion?mix(.92,1.05,visibleProgress(interlude)):'1');
+  trustPortrait.style.setProperty('--trust-shift',motion?`${mix(15,-12,visibleProgress(trustPortrait))}px`:'0px');
+  visitTimeline.style.setProperty('--visit-progress',motion?`${ease(between(visibleProgress(visitTimeline),.13,.75))*100}%`:'100%');
+  finale.style.setProperty('--finale-shift',motion?`${mix(-24,24,visibleProgress(finale))}px`:'0px');
+}
+function requestEditorial(){if(!editorialFrame){editorialFrame=true;requestAnimationFrame(renderEditorial);}}
+window.addEventListener('scroll',requestEditorial,{passive:true});window.addEventListener('resize',requestEditorial);reducedMotion.addEventListener('change',requestEditorial);requestEditorial();
