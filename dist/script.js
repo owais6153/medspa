@@ -1,0 +1,611 @@
+"use strict";
+
+const ritual = document.querySelector("[data-ritual]");
+const stage = ritual.querySelector(".stage");
+const heroArt = ritual.querySelector(".hero-art");
+const portrait = ritual.querySelector(".portrait");
+const stageGuide = ritual.querySelector(".stage-guide");
+const ritualScrubber = ritual.querySelector(".ritual-scrubber");
+const stepButtons = [...ritual.querySelectorAll(".step")];
+const scrollNote = ritual.querySelector("[data-scroll-note]");
+const chapters = [...ritual.querySelectorAll(".ritual-chapter")];
+const sequence = ritual.querySelector(".ritual-sequence");
+const comparisonChapter = ritual.querySelector(".comparison");
+const comparisonPin = comparisonChapter.querySelector(".comparison-pin");
+const comparisonTitle = comparisonChapter.querySelector("#comparison-title");
+const comparison = comparisonChapter.querySelector("[data-comparison]");
+const compareRange = comparison.querySelector("#compare-range");
+const header = document.querySelector(".header");
+const wallpaper = portrait.querySelector(".portrait-image");
+const topEdge = document.createElement("div");
+const topEdgeImage = new Image();
+topEdge.className = "portrait-top";
+topEdge.setAttribute("aria-hidden", "true");
+topEdgeImage.alt = "";
+topEdgeImage.src = wallpaper.currentSrc || wallpaper.src;
+topEdge.append(topEdgeImage);
+portrait.prepend(topEdge);
+const clayImage = ritual.querySelector(".clay-source");
+const sceneCanvas = ritual.querySelector(".portrait-canvas");
+const sceneContext = sceneCanvas.getContext("2d");
+const finishCanvas = portrait.querySelector(".portrait-after");
+const compareFinish = comparison.querySelector(".compare-finish");
+const trailCanvas = document.createElement("canvas");
+trailCanvas.width = sceneCanvas.width;
+trailCanvas.height = sceneCanvas.height;
+const trailContext = trailCanvas.getContext("2d");
+const clayCanvas = document.createElement("canvas");
+clayCanvas.width = sceneCanvas.width;
+clayCanvas.height = sceneCanvas.height;
+
+const props = {
+  brush: { element: ritual.querySelector(".tool-brush"), width: 400, side: -1 },
+  roller: { element: ritual.querySelector(".tool-roller"), width: 402, side: 1 },
+  dropper: { element: ritual.querySelector(".tool-dropper"), width: 450, side: 1 },
+  cloth: { element: ritual.querySelector(".tool-cloth"), width: 442, side: 1 }
+};
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const narrowScreen = matchMedia("(max-width: 760px)");
+const naturalWidth = 1672;
+const naturalHeight = 941;
+const face = { x: 1265, eyeY: 340, width: 350, height: 394 };
+const drawingScale = sceneCanvas.width / naturalWidth;
+const stops = [0, 0.327, 0.627, 0.973];
+const stageBreaks = [0, 0.195, 0.495, 0.705];
+const portraitLabels = [
+  "Overhead view of a woman resting on a linen treatment bed",
+  "A brush follows the forehead and cheeks and leaves rose clay",
+  "Serum falls onto the cheek as a facial roller follows its contour",
+  "A cloth lifts away the clay, revealing the same face with a dewy finish"
+];
+
+let selectedStage = 0;
+let framePending = false;
+let lastFrame = "";
+let sceneProgress = null;
+let lastRenderTime = 0;
+let manualCompareAt = null;
+let faceLayersReady = false;
+
+const clamp = (value) => Math.min(1, Math.max(0, value));
+const between = (value, start, end) => clamp((value - start) / (end - start));
+const ease = (value) => value * value * (3 - 2 * value);
+const mix = (a, b, progress) => a + (b - a) * progress;
+
+function spline(a, b, c, d, t) {
+  return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+}
+
+function makeTrack(points) {
+  const samples = [{ x: points[0][0], y: points[0][1], distance: 0 }];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const a = points[Math.max(0, index - 1)];
+    const b = points[index];
+    const c = points[index + 1];
+    const d = points[Math.min(points.length - 1, index + 2)];
+    for (let step = 1; step <= 8; step += 1) {
+      const t = step / 8;
+      const x = spline(a[0], b[0], c[0], d[0], t);
+      const y = spline(a[1], b[1], c[1], d[1], t);
+      const last = samples[samples.length - 1];
+      samples.push({ x, y, distance: last.distance + Math.hypot(x - last.x, y - last.y) });
+    }
+  }
+  return samples;
+}
+
+const leftBrushTrack = makeTrack([
+  [1149, 270], [1171, 219], [1210, 196], [1256, 194], [1245, 257], [1234, 315],
+  [1182, 378], [1143, 394], [1156, 445], [1185, 495], [1238, 528]
+]);
+const rightBrushTrack = makeTrack([
+  [1379, 270], [1363, 227], [1324, 196], [1277, 195], [1290, 253], [1281, 319],
+  [1270, 379], [1302, 408], [1360, 381], [1391, 399], [1376, 452], [1337, 505], [1273, 531]
+]);
+const rollerTrack = makeTrack([[1353, 486], [1384, 454], [1404, 411], [1391, 378], [1377, 422], [1347, 468]]);
+const dropperTrack = makeTrack([[1411, 367], [1385, 367], [1360, 382], [1363, 387]]);
+const clothTrack = makeTrack([
+  [1408, 203], [1337, 198], [1260, 200], [1179, 218], [1132, 271],
+  [1196, 299], [1288, 309], [1384, 336], [1400, 385], [1335, 415],
+  [1249, 428], [1158, 431], [1166, 489], [1250, 521], [1346, 524], [1390, 497]
+]);
+
+function trackPoint(track, progress) {
+  const distance = track[track.length - 1].distance * progress;
+  let index = 1;
+  while (index < track.length - 1 && track[index].distance < distance) index += 1;
+  const before = track[index - 1];
+  const after = track[index];
+  const t = between(distance, before.distance, after.distance);
+  return { x: mix(before.x, after.x, t), y: mix(before.y, after.y, t), index };
+}
+
+function resetCanvas(context) {
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, sceneCanvas.width, sceneCanvas.height);
+  context.setTransform(drawingScale, 0, 0, drawingScale, 0, 0);
+  context.globalCompositeOperation = "source-over";
+}
+
+function prepareFaceLayers() {
+  if (faceLayersReady || !(wallpaper.complete && wallpaper.naturalWidth && clayImage.complete && clayImage.naturalWidth)) return;
+
+  const skin = new Path2D("M 1263 170 C 1342 167 1393 209 1408 280 C 1422 318 1425 388 1410 440 C 1390 502 1340 549 1266 553 C 1197 553 1144 522 1120 469 C 1097 420 1099 364 1110 308 C 1117 252 1133 209 1176 185 C 1203 170 1228 168 1263 170 Z");
+  const clay = clayCanvas.getContext("2d");
+  resetCanvas(clay);
+  clay.setTransform(1, 0, 0, 1, 0, 0);
+  clay.globalAlpha = .94;
+  // Align the cutout's eyes, nose, lips and chin with the same features in the portrait.
+  const maskRows = [[198, 175], [389, 338], [527, 406], [615, 460], [738, 550]];
+  const maskLeft = Math.round(1098 * drawingScale);
+  const maskWidth = Math.round(331 * drawingScale);
+  for (let index = 1; index < maskRows.length; index += 1) {
+    const [sourceTop, portraitTop] = maskRows[index - 1];
+    const [sourceBottom, portraitBottom] = maskRows[index];
+    const top = Math.round(portraitTop * drawingScale);
+    const bottom = Math.round(portraitBottom * drawingScale);
+    clay.drawImage(clayImage, 556, sourceTop, 432, sourceBottom - sourceTop,
+      maskLeft, top, maskWidth, bottom - top);
+  }
+  clay.globalAlpha = 1;
+
+  const finish = finishCanvas.getContext("2d");
+  resetCanvas(finish);
+  finish.filter = "brightness(1.15) saturate(.89) contrast(1.025)";
+  finish.drawImage(wallpaper, 0, 0, naturalWidth, naturalHeight);
+  finish.filter = "none";
+  for (const [x, y, radius, opacity] of [[1250, 238, 78, .13], [1180, 391, 70, .20], [1356, 386, 70, .20], [1265, 368, 31, .11]]) {
+    const reflection = finish.createRadialGradient(x, y, 1, x, y, radius);
+    reflection.addColorStop(0, "rgba(255, 224, 187, " + opacity + ")");
+    reflection.addColorStop(1, "rgba(255, 224, 187, 0)");
+    finish.fillStyle = reflection;
+    finish.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  resetCanvas(trailContext);
+  trailContext.fillStyle = "white";
+  trailContext.filter = "blur(13px)";
+  trailContext.fill(skin);
+  trailContext.filter = "none";
+  finish.globalCompositeOperation = "destination-in";
+  finish.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
+  finish.globalCompositeOperation = "source-over";
+  compareFinish.getContext("2d").drawImage(finishCanvas, 0, 0);
+  faceLayersReady = true;
+  requestRender();
+}
+
+function paintTrail(track, progress, diameter, finish = false) {
+  if (progress <= 0) return;
+
+  const point = trackPoint(track, progress);
+  trailContext.beginPath();
+  trailContext.moveTo(track[0].x, track[0].y);
+  for (let index = 1; index < point.index; index += 1) {
+    trailContext.lineTo(track[index].x, track[index].y);
+  }
+  trailContext.lineTo(point.x, point.y);
+  trailContext.lineWidth = diameter;
+  trailContext.lineCap = "round";
+  trailContext.lineJoin = "round";
+  trailContext.strokeStyle = "#fff";
+  trailContext.shadowColor = "#fff";
+  trailContext.shadowBlur = 12;
+  trailContext.stroke();
+  trailContext.shadowBlur = 0;
+
+  if (finish && progress > .84) {
+    trailContext.globalAlpha = ease(between(progress, .84, 1));
+    trailContext.fillStyle = "#fff";
+    trailContext.fillRect(0, 0, naturalWidth, naturalHeight);
+    trailContext.globalAlpha = 1;
+  }
+}
+
+function paintSerum(progress, position) {
+  const droplets = [
+    { start: .542, end: .584, x: -6, y: 33, size: 5.5 },
+    { start: .552, end: .609, x: -12, y: 51, size: 4.7 },
+    { start: .565, end: .632, x: -18, y: 66, size: 4.1 }
+  ];
+  droplets.forEach((drop) => {
+    if (progress <= drop.start || progress >= drop.end) return;
+    const fall = between(progress, drop.start, drop.end);
+    const x = position.x + drop.x * fall;
+    const y = position.y + 5 + drop.y * fall * fall;
+    const dropLight = sceneContext.createRadialGradient(x - 1.5, y - 3, .4, x, y, drop.size * 1.6);
+    dropLight.addColorStop(0, "#fffaf4");
+    dropLight.addColorStop(.33, "#ffe3ac");
+    dropLight.addColorStop(1, "#b36c30");
+    sceneContext.globalAlpha = Math.sin(fall * Math.PI);
+    sceneContext.beginPath();
+    sceneContext.ellipse(x, y, drop.size * .78, drop.size * (1.05 + fall * .75), -.22, 0, 2 * Math.PI);
+    sceneContext.fillStyle = dropLight;
+    sceneContext.fill();
+    sceneContext.globalAlpha = 1;
+  });
+}
+
+function paintRelight(progress) {
+  const sweep = between(progress, .855, .973);
+  if (sweep <= 0 || sweep >= 1) return;
+
+  const x = mix(1128, 1410, sweep);
+  const sheen = sceneContext.createLinearGradient(x - 50, 323, x + 50, 366);
+  sheen.addColorStop(0, "#fff5e100");
+  sheen.addColorStop(.5, "#fff0d980");
+  sheen.addColorStop(1, "#fff5e100");
+  sceneContext.globalAlpha = .36 * Math.sin(Math.PI * sweep);
+  sceneContext.fillStyle = sheen;
+  sceneContext.beginPath();
+  sceneContext.ellipse(1265, 354, 140, 174, 0, 0, 2 * Math.PI);
+  sceneContext.fill();
+  sceneContext.globalAlpha = 1;
+}
+
+function cameraPlane(view, move) {
+  const narrow = narrowScreen.matches;
+  const closeLimit = Math.min(view.height * (narrow ? .49 : .62) / face.height, view.width * (narrow ? .76 : .64) / face.width);
+  const coverScale = Math.max(view.width / naturalWidth, view.height / naturalHeight);
+  const openingScale = narrow
+    ? closeLimit / 1.23
+    : Math.min(coverScale * 1.04, closeLimit / 1.05);
+  const scale = mix(openingScale, Math.min(closeLimit, openingScale * 1.27), move);
+  const openingFocus = narrow ? view.width * .52 : Math.min(view.width * .75, view.width - openingScale * 213 - 12);
+  const focusX = mix(openingFocus, view.width * .5, move);
+  const openingEye = narrow ? (view.height < 675 ? .515 : .54) : .385;
+  const treatmentEye = narrow ? (view.height < 675 ? .32 : .36) : .445;
+  const focusY = view.height * mix(openingEye, treatmentEye, move);
+  const angle = reducedMotion.matches ? 0 : mix(narrow ? -3 : -4.5, 0, move);
+  const radians = angle * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return {
+    x: focusX - (face.x * cos - face.eyeY * sin) * scale,
+    y: focusY - (face.x * sin + face.eyeY * cos) * scale,
+    scale, angle, cos, sin, width: view.width
+  };
+}
+
+function comparisonFrame(view) {
+  const bounds = comparison.getBoundingClientRect();
+  const pinnedTop = comparisonPin.getBoundingClientRect().top;
+  const width = comparison.clientWidth;
+  const height = comparison.clientHeight;
+  const scale = Math.min(width * .72 / face.width, height * .8 / face.height);
+  const left = bounds.left - view.left + comparison.clientLeft;
+  const top = bounds.top - pinnedTop + comparison.clientTop;
+  return { left, top, width, height, scale,
+    x: left + width / 2 - face.x * scale,
+    y: top + height * .44 - face.eyeY * scale };
+}
+
+function setComparisonPosition(value) {
+  compareRange.value = String(Math.round(value));
+  comparison.style.setProperty("--compare", compareRange.value + "%");
+}
+
+function renderComparison(dock, sweep, comparisonTop) {
+  const visible = dock >= 1;
+  comparisonChapter.classList.toggle("is-docked", visible);
+  const copyOpacity = narrowScreen.matches
+    ? 1 - ease(between(comparisonTop, 1, 28))
+    : ease(between(dock, .25, .83));
+  comparisonChapter.style.setProperty("--comparison-copy", copyOpacity.toFixed(3));
+  compareRange.disabled = !visible;
+
+  if (manualCompareAt !== null && Math.abs(window.scrollY - manualCompareAt) > 2) manualCompareAt = null;
+  if (manualCompareAt !== null) return;
+  const divider = reducedMotion.matches ? 50 : sweep <= .78
+    ? 100 * ease(between(sweep, .02, .78))
+    : mix(100, 50, ease(between(sweep, .82, 1)));
+  setComparisonPosition(divider);
+}
+
+function placePortrait(view, move, dock) {
+  const plane = cameraPlane(view, move);
+  let clip = "none";
+
+  if (dock > 0 || reducedMotion.matches) {
+    const target = comparisonFrame(view);
+    comparison.style.setProperty("--compare-photo-x", (target.x - target.left) + "px");
+    comparison.style.setProperty("--compare-photo-y", (target.y - target.top) + "px");
+    comparison.style.setProperty("--compare-photo-w", (naturalWidth * target.scale) + "px");
+    if (dock < 1 && dock > 0) {
+      plane.x = mix(plane.x, target.x, dock);
+      plane.y = mix(plane.y, target.y, dock);
+      plane.scale = mix(plane.scale, target.scale, dock);
+      const inset = ease(between(dock, .08, 1));
+      const top = target.top * inset;
+      const right = (view.width - target.left - target.width) * inset;
+      const bottom = (view.height - target.top - target.height) * inset;
+      const left = target.left * inset;
+      clip = "inset(" + [top, right, bottom, left].map((edge) => edge + "px").join(" ") + ")";
+    }
+    stage.style.setProperty("--landing-left", (target.left - comparison.clientLeft) + "px");
+    stage.style.setProperty("--landing-top", (target.top - comparison.clientTop) + "px");
+    stage.style.setProperty("--landing-width", comparison.offsetWidth + "px");
+    stage.style.setProperty("--landing-height", comparison.offsetHeight + "px");
+  }
+
+  portrait.style.setProperty("--portrait-x", plane.x + "px");
+  portrait.style.setProperty("--portrait-y", plane.y + "px");
+  portrait.style.setProperty("--portrait-scale", plane.scale);
+  portrait.style.setProperty("--portrait-angle", plane.angle + "deg");
+  stage.style.setProperty("--portrait-clip", clip);
+  portrait.style.setProperty("--portrait-opacity", dock >= 1 ? "0" : "1");
+  stage.style.setProperty("--landing-opacity", dock < 1 ? ease(between(dock, .24, .92)) : 0);
+
+  return plane;
+}
+
+function placeProp(prop, point, amount, plane, angle, mirrored = false) {
+  const style = prop.element.style;
+  if (amount <= 0) {
+    style.setProperty("--prop-opacity", "0");
+    return;
+  }
+
+  const side = mirrored ? -prop.side : prop.side;
+  const offscreen = side < 0 ? -plane.width * .18 : plane.width * 1.18;
+  const contactX = plane.x + (point.x * plane.cos - point.y * plane.sin) * plane.scale;
+  const contactY = plane.y + (point.x * plane.sin + point.y * plane.cos) * plane.scale;
+  const x = mix(offscreen, contactX, amount);
+  const y = contactY + (1 - amount) * 98 * side * plane.scale;
+  style.setProperty("--prop-x", x.toFixed(2) + "px");
+  style.setProperty("--prop-y", y.toFixed(2) + "px");
+  style.setProperty("--prop-width", (prop.width * plane.scale).toFixed(2) + "px");
+  style.setProperty("--prop-angle", angle.toFixed(2) + "deg");
+  style.setProperty("--prop-mirror", mirrored ? "-1" : "1");
+  style.setProperty("--prop-opacity", clamp(amount * 3).toFixed(3));
+}
+
+function presence(progress, enterStart, enterEnd, exitStart, exitEnd) {
+  return ease(between(progress, enterStart, enterEnd)) * (1 - ease(between(progress, exitStart, exitEnd)));
+}
+
+function renderScene(progress, view, dock) {
+  const move = ease(between(progress, 0, .19));
+  const leftPass = ease(between(progress, .225, .343));
+  const rightPass = ease(between(progress, .377, .49));
+  const remove = ease(between(progress, .723, .882));
+  const glow = ease(between(progress, .766, .931));
+
+  stage.style.setProperty("--scene-light", (1 - dock).toFixed(3));
+  stage.style.setProperty("--scene-vignette", move.toFixed(3));
+  stage.style.setProperty("--opening-feather", (10 * (1 - move)).toFixed(2) + "%");
+  stage.style.setProperty("--gallery-opacity", ease(between(dock, .08, .82)).toFixed(3));
+  portrait.style.setProperty("--glow", glow.toFixed(3));
+
+  const plane = placePortrait(view, move, dock);
+  const paintFromRight = progress >= .36;
+  const brushPoint = trackPoint(paintFromRight ? rightBrushTrack : leftBrushTrack, paintFromRight ? rightPass : leftPass);
+  const rollerPoint = trackPoint(rollerTrack, ease(between(progress, .522, .673)));
+  const dropperPoint = trackPoint(dropperTrack, ease(between(progress, .512, .64)));
+  const clothPoint = trackPoint(clothTrack, remove);
+  const brushPresence = paintFromRight ? presence(progress, .36, .377, .49, .522) : presence(progress, .193, .225, .343, .36);
+  const brushAngle = paintFromRight ? 6 - 12 * Math.sin(rightPass * Math.PI) : -7 + 12 * Math.sin(leftPass * Math.PI);
+  placeProp(props.brush, brushPoint, brushPresence, plane, brushAngle, paintFromRight);
+  placeProp(props.roller, rollerPoint, presence(progress, .492, .532, .665, .709), plane, -6 + 18 * Math.sin(progress * 13));
+  placeProp(props.dropper, dropperPoint, presence(progress, .507, .544, .626, .682), plane, -7 + 6 * Math.sin(progress * 18));
+  placeProp(props.cloth, clothPoint, presence(progress, .69, .728, .885, .933), plane, 5 * Math.sin(remove * 5 * Math.PI));
+
+  resetCanvas(sceneContext);
+  if (faceLayersReady && leftPass > 0 && remove < 1) {
+    sceneContext.drawImage(clayCanvas, 0, 0, naturalWidth, naturalHeight);
+    if (rightPass < 1) {
+      resetCanvas(trailContext);
+      paintTrail(leftBrushTrack, leftPass, 122);
+      paintTrail(rightBrushTrack, rightPass, 122, true);
+      sceneContext.globalCompositeOperation = "destination-in";
+      sceneContext.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
+    }
+    if (remove > 0) {
+      resetCanvas(trailContext);
+      paintTrail(clothTrack, remove, 142, true);
+      sceneContext.globalCompositeOperation = "destination-out";
+      sceneContext.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
+    }
+    sceneContext.globalCompositeOperation = "source-over";
+  }
+  paintSerum(progress, dropperPoint);
+  paintRelight(progress);
+}
+
+function showStage(index) {
+  if (index === selectedStage) return;
+  const previous = chapters[selectedStage];
+  const moveFocus = previous.contains(document.activeElement);
+  chapters[index].toggleAttribute("data-active", true);
+  chapters[index].inert = false;
+  if (moveFocus) {
+    const nextControl = index === 0 ? chapters[0].querySelector("button") : stepButtons[index];
+    nextControl.focus({ preventScroll: true });
+  }
+  previous.removeAttribute("data-active");
+  previous.inert = true;
+  selectedStage = index;
+  portrait.setAttribute("aria-label", portraitLabels[index]);
+  stepButtons.forEach((button, number) => {
+    if (number === index) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+}
+
+function scrollRange() {
+  return Math.max(1, sequence.offsetHeight - stage.offsetHeight);
+}
+
+function renderRitual(now = performance.now()) {
+  framePending = false;
+  const view = heroArt.getBoundingClientRect();
+  const comparisonTop = comparisonChapter.getBoundingClientRect().top;
+  const motion = !reducedMotion.matches;
+  const progress = clamp(-ritual.getBoundingClientRect().top / scrollRange());
+  const dock = motion ? 1 - ease(between(comparisonTop, 1, view.height * .94)) : Number(comparisonTop < view.height);
+  const sweep = between(-comparisonTop, 0, Math.max(1, comparisonChapter.offsetHeight - comparisonPin.offsetHeight));
+  const index = stageBreaks.findLastIndex((start) => progress >= start);
+  const elapsed = Math.min(34, Math.max(0, now - lastRenderTime));
+  lastRenderTime = now;
+  if (!motion || dock > 0 || sceneProgress === null) {
+    sceneProgress = progress;
+  } else {
+    sceneProgress = mix(sceneProgress, progress, 1 - Math.exp(-elapsed / 42));
+  }
+  if (Math.abs(sceneProgress - progress) < .001) sceneProgress = progress;
+  if (sceneProgress !== progress) requestRender();
+
+  const frame = [Math.round(sceneProgress * 10000), Math.round(progress * 10000), Math.round(dock * 10000), Math.round(sweep * 10000), view.width, view.height, faceLayersReady, motion, window.scrollY].join("/");
+  if (frame === lastFrame) return;
+  lastFrame = frame;
+  stageGuide.hidden = progress < .185 || dock > .28;
+  ritual.style.setProperty("--opening-copy", motion ? 1 - ease(between(sceneProgress, .03, .15)) : 1);
+  ritual.style.setProperty("--reveal-copy", motion ? 1 - ease(between(dock, .04, .42)) : 1);
+  const seek = between(progress, .19, .981);
+  ritualScrubber.value = String(Math.round(seek * 1000));
+  ritualScrubber.style.setProperty("--seek", (seek * 100).toFixed(2) + "%");
+  renderScene(motion ? sceneProgress : (index === 1 ? .489 : stops[index]), view, dock);
+  renderComparison(dock, sweep, comparisonTop);
+  showStage(index);
+}
+
+function requestRender() {
+  if (framePending) return;
+  framePending = true;
+  requestAnimationFrame(renderRitual);
+}
+
+function goToStage(index) {
+  const top = index === 0 ? 0 : window.scrollY + ritual.getBoundingClientRect().top + stops[index] * scrollRange();
+  window.scrollTo({ top, behavior: reducedMotion.matches ? "auto" : "smooth" });
+}
+
+compareRange.addEventListener("input", () => {
+  manualCompareAt = window.scrollY;
+  setComparisonPosition(Number(compareRange.value));
+});
+ritualScrubber.addEventListener("input", () => {
+  const progress = mix(.19, .981, Number(ritualScrubber.value) / 1000);
+  const top = window.scrollY + ritual.getBoundingClientRect().top + progress * scrollRange();
+  window.scrollTo({ top, behavior: "instant" });
+});
+
+ritual.classList.add("is-enhanced");
+wallpaper.addEventListener("load", prepareFaceLayers);
+clayImage.addEventListener("load", prepareFaceLayers);
+prepareFaceLayers();
+ritual.querySelectorAll("a[href='#comparison']").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const top = window.scrollY + comparisonChapter.getBoundingClientRect().top;
+    comparisonTitle.focus({ preventScroll: true });
+    window.scrollTo({ top, behavior: reducedMotion.matches ? "auto" : "smooth" });
+  });
+});
+document.querySelectorAll("[data-stage]").forEach((button) => {
+  button.addEventListener("click", () => goToStage(Number(button.dataset.stage)));
+});
+document.querySelectorAll("[data-ritual-link]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goToStage(0);
+  });
+});
+window.addEventListener("scroll", requestRender, { passive: true });
+window.addEventListener("resize", requestRender);
+window.addEventListener("pageshow", requestRender);
+
+function updateMotionPreference() {
+  scrollNote.textContent = reducedMotion.matches ? "Scroll through the stages" : "Scroll to experience";
+  renderRitual();
+}
+
+reducedMotion.addEventListener("change", updateMotionPreference);
+updateMotionPreference();
+
+const menuButton = document.querySelector(".menu-toggle");
+const siteNav = document.querySelector(".nav");
+
+function setMenu(open) {
+  menuButton.setAttribute("aria-expanded", String(open));
+  siteNav.classList.toggle("is-open", open);
+}
+
+menuButton.addEventListener("click", () => setMenu(menuButton.getAttribute("aria-expanded") === "false"));
+siteNav.addEventListener("click", (event) => {
+  if (event.target.closest("a, button")) {
+    if (menuButton.getAttribute("aria-expanded") === "true") menuButton.focus({ preventScroll: true });
+    setMenu(false);
+  }
+});
+header.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
+    setMenu(false);
+    menuButton.focus();
+  }
+});
+
+const treatments = {
+  facial: {
+    name: "Signature Facial",
+    description: "Start with a gentle cleanse, then take a pause with a cool, creamy facial mask. The ritual closes with a hydrating finish."
+  },
+  infusion: {
+    name: "Hydration Infusion",
+    description: "A facial centered on a hydrating serum and a gentle, hands-on application. Your visit starts with a conversation about how your skin feels."
+  },
+  consultation: {
+    name: "Skin Consultation",
+    description: "Talk through your skin goals, sensitivities, and daily routine. Together, you can decide what kind of care fits your preferences."
+  }
+};
+
+const treatmentDialog = document.querySelector("#treatment-dialog");
+const treatmentTitle = document.querySelector("#treatment-title");
+const treatmentDescription = document.querySelector("#treatment-description");
+const bookingDialog = document.querySelector("#booking-dialog");
+const bookingForm = document.querySelector("#booking-form");
+const bookingResult = document.querySelector("#booking-result");
+const bookingSummary = document.querySelector("#booking-summary");
+const serviceChoice = document.querySelector("#service");
+const timeChoice = document.querySelector("#time");
+let selectedTreatment = "consultation";
+let bookingReturnFocus = null;
+
+document.querySelectorAll("[data-treatment]").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectedTreatment = button.dataset.treatment;
+    const treatment = treatments[selectedTreatment];
+    treatmentTitle.textContent = treatment.name;
+    treatmentDescription.textContent = treatment.description;
+    treatmentDialog.showModal();
+  });
+});
+
+function openBooking(treatment = "consultation", returnFocus = document.activeElement) {
+  bookingReturnFocus = returnFocus;
+  bookingForm.reset();
+  serviceChoice.value = treatment;
+  bookingForm.hidden = false;
+  bookingResult.hidden = true;
+  bookingDialog.showModal();
+}
+
+document.querySelectorAll("[data-book]").forEach((button) => {
+  button.addEventListener("click", () => openBooking("consultation", button.classList.contains("nav-book") ? menuButton : button));
+});
+document.querySelector("#treatment-book").addEventListener("click", () => {
+  treatmentDialog.close();
+  openBooking(selectedTreatment, document.querySelector(`[data-treatment="${selectedTreatment}"]`));
+});
+bookingDialog.addEventListener("close", () => {
+  bookingReturnFocus?.focus({ preventScroll: true });
+});
+bookingForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  bookingSummary.textContent = `${treatments[serviceChoice.value].name} · ${timeChoice.value}`;
+  bookingForm.hidden = true;
+  bookingResult.hidden = false;
+  bookingSummary.focus();
+});

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#261916">
+  <meta name="description" content="Explore Veloura Med Spa and experience our signature facial ritual, one step at a time.">
+  <title>Veloura Med Spa | A softer kind of glow</title>
+  <link rel="preload" as="image" href="./assets/ritual-wallpaper.webp">
+  <link rel="icon" href="./assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./script.js"></script>
+</head>
+<body>
+  <a class="skip" href="#treatments">Skip to treatments</a>
+  <div class="opening" id="top">
+    <header class="header">
+      <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true">✳</span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav class="nav" id="site-nav" aria-label="Main navigation">
+        <a href="#ritual" data-ritual-link>The Ritual</a>
+        <a href="#treatments">Treatments</a>
+        <a href="#studio">Our Approach</a>
+        <button class="button button-outline nav-book" type="button" data-book>Book a Consultation</button>
+      </nav>
+      <button class="button button-outline header-book" type="button" data-book>Book a Consultation</button>
+    </header>
+    <main>
+      <section class="ritual" id="ritual" aria-label="The signature facial experience" data-ritual>
+        <div class="stage">
+          <div class="hero-art">
+            <div class="scene-backdrop" aria-hidden="true"><img src="./assets/ritual-wallpaper.webp" width="1672" height="941" alt=""></div>
+            <div class="comparison-backdrop" aria-hidden="true"></div>
+            <div class="portrait-frame">
+              <div class="portrait" role="img" aria-label="Overhead view of a woman resting on a linen treatment bed">
+                <div class="portrait-edge" aria-hidden="true"><img src="./assets/ritual-wallpaper.webp" width="1672" height="941" alt=""></div>
+                <img class="portrait-image" src="./assets/ritual-wallpaper.webp" width="1672" height="941" fetchpriority="high" alt="">
+                <canvas class="portrait-after" width="1254" height="706" aria-hidden="true"></canvas>
+                <canvas class="portrait-canvas" width="1254" height="706" aria-hidden="true"></canvas>
+                <img class="clay-source" src="./assets/ritual-rose-clay.webp" width="1536" height="1024" alt="" hidden>
+              </div>
+            </div>
+            <div class="scene-light" aria-hidden="true"></div>
+            <div class="scene-tools" aria-hidden="true">
+              <img class="treatment-tool tool-brush" src="./assets/tool-brush.webp" alt="">
+              <img class="treatment-tool tool-roller" src="./assets/tool-roller.webp" alt="">
+              <img class="treatment-tool tool-dropper" src="./assets/tool-dropper.webp" alt="">
+              <img class="treatment-tool tool-cloth" src="./assets/tool-cloth.webp" alt="">
+            </div>
+          </div>
+          <div class="stage-guide" hidden>
+            <input class="ritual-scrubber" type="range" min="0" max="1000" value="0" aria-label="Scrub through the facial">
+            <div class="stage-steps" role="group" aria-label="Facial ritual stages">
+              <button type="button" class="step" data-stage="0" aria-current="step">Before</button>
+              <button type="button" class="step" data-stage="1">Apply</button>
+              <button type="button" class="step" data-stage="2">Treat</button>
+              <button type="button" class="step" data-stage="3">Reveal</button>
+            </div>
+            <a class="stage-skip" href="#comparison">Skip to Comparison</a>
+          </div>
+        </div>
+        <div class="ritual-story">
+          <div class="ritual-sequence">
+            <div class="ritual-chapters">
+              <article class="ritual-chapter chapter-opening" data-active data-chapter="0">
+                <div class="chapter-heading">
+                  <p class="eyebrow"><span class="eyebrow-line"></span> THE SIGNATURE FACIAL</p>
+                  <h1>A softer kind<br> of <em>glow.</em></h1>
+                  <p class="hero-description">Experience the signature facial, from the first brushstroke to the final glow.</p>
+                  <button class="button button-dark" type="button" data-stage="1">Begin the Ritual</button>
+                </div>
+                <p class="scroll-note"><span class="scroll-indicator" aria-hidden="true"></span><span data-scroll-note>Scroll to experience</span></p>
+              </article>
+              <article class="ritual-chapter chapter-apply" data-chapter="1" inert>
+                <div class="chapter-copy">
+                  <p class="eyebrow"><span class="eyebrow-line"></span> APPLY</p>
+                  <h2>Brush it on.</h2>
+                  <p>Follow the brush as it lays down a soft layer of rose clay.</p>
+                  <button class="stage-action" type="button" data-stage="2">Continue to the Treatment</button>
+                </div>
+              </article>
+              <article class="ritual-chapter chapter-treat" data-chapter="2" inert>
+                <div class="chapter-copy">
+                  <p class="eyebrow"><span class="eyebrow-line"></span> TREAT</p>
+                  <h2>Slow down.</h2>
+                  <p>Watch the serum fall and the roller follow the cheek.</p>
+                  <button class="stage-action" type="button" data-stage="3">Reveal the Glow</button>
+                </div>
+              </article>
+              <article class="ritual-chapter chapter-reveal" data-chapter="3" inert aria-labelledby="reveal-title">
+                <div class="chapter-copy">
+                  <p class="eyebrow"><span class="eyebrow-line"></span> REVEAL</p>
+                  <h2 id="reveal-title">Fresh faced.</h2>
+                  <p>A muslin cloth lifts the clay and reveals a dewier finish.</p>
+                  <a href="#comparison" class="stage-action">Compare Before &amp; After</a>
+                </div>
+                <div class="chapter-aside chapter-finish">
+                  <button type="button" class="stage-action" data-stage="0">Replay the Ritual</button>
+                </div>
+              </article>
+            </div>
+          </div>
+          <section class="comparison" id="comparison" aria-labelledby="comparison-title">
+            <div class="comparison-pin">
+              <div class="container comparison-layout">
+                <div class="comparison-copy">
+                  <p class="eyebrow"><span class="eyebrow-line"></span> AFTER THE RITUAL</p>
+                  <h2 id="comparison-title" tabindex="-1">Before &amp; <em>after.</em></h2>
+                  <p>Scroll or drag the divider to compare the bare-skin portrait with the dewy finish.</p>
+                  <p class="comparison-note">Facial illustration.</p>
+                </div>
+                <div class="compare-view" data-comparison>
+                  <div class="compare-layer">
+                    <div class="compare-camera">
+                      <img src="./assets/ritual-wallpaper.webp" width="1672" height="941" alt="Bare skin before the facial">
+                    </div>
+                  </div>
+                  <div class="compare-layer compare-layer-after">
+                    <div class="compare-camera">
+                      <img src="./assets/ritual-wallpaper.webp" width="1672" height="941" alt="The same face with a dewy finish after the illustrated facial">
+                      <canvas class="compare-finish" width="1254" height="706" aria-hidden="true"></canvas>
+                    </div>
+                  </div>
+                  <div class="compare-labels" aria-hidden="true"><span>Before</span><span>After</span></div>
+                  <div class="compare-seam" aria-hidden="true"></div>
+                  <span class="compare-handle" aria-hidden="true">‹ ›</span>
+                  <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Before and after divider">
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section class="treatments paper" id="treatments" aria-labelledby="treatments-title">
+        <div class="container">
+          <div class="section-intro">
+            <div><p class="eyebrow"><span class="eyebrow-line"></span> THE TREATMENT MENU</p><h2 id="treatments-title">Care for the skin<br><em>you live in.</em></h2></div>
+            <p>Come in for a facial, get curious about skin treatments, or start with a conversation about what your skin needs.</p>
+          </div>
+          <div class="treatment-grid">
+            <article class="treatment">
+              <button class="treatment-image" type="button" data-treatment="facial" aria-label="Explore the Signature Facial"><img src="./assets/treatment-facial.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
+              <div class="treatment-info"><h3>Signature Facial</h3><p>A slow facial centered on cleansing, a creamy mask, and a hydrating finish.</p></div>
+            </article>
+            <article class="treatment">
+              <button class="treatment-image" type="button" data-treatment="infusion" aria-label="Explore Hydration Infusion"><img src="./assets/treatment-infusion.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
+              <div class="treatment-info"><h3>Hydration Infusion</h3><p>A serum-led facial for skin that feels dry, tight, or out of balance.</p></div>
+            </article>
+            <article class="treatment">
+              <button class="treatment-image" type="button" data-treatment="consultation" aria-label="Explore the Skin Consultation"><img src="./assets/treatment-consultation.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
+              <div class="treatment-info"><h3>Skin Consultation</h3><p>A conversation about your routine, preferences, and next steps.</p></div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="studio" id="studio" aria-labelledby="studio-title">
+        <div class="studio-image"><img src="./assets/treatment-consultation.webp" width="512" height="1024" loading="lazy" alt="A rose-colored serum bottle and a bowl of clay on a travertine ledge"></div>
+        <div class="studio-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> OUR APPROACH</p>
+          <h2 id="studio-title">Time to feel<br><em>at home in your skin.</em></h2>
+          <p>Every visit starts with how your skin feels today. We talk through your routine, what’s working for you, and the care you’re comfortable with.</p>
+          <button class="button button-outline" type="button" data-book>Book a Consultation</button>
+        </div>
+      </section>
+      <section class="faq paper" aria-labelledby="faq-title">
+        <div class="container faq-layout">
+          <div><p class="eyebrow"><span class="eyebrow-line"></span> YOUR VISIT</p><h2 id="faq-title">Good to <em>know.</em></h2></div>
+          <div class="faq-list">
+            <details><summary>Where should I start?</summary><p>Choose a skin consultation if you’d like to discuss your routine and goals before deciding on a treatment.</p></details>
+            <details><summary>What happens during the Signature Facial?</summary><p>We start with a conversation about how your skin feels, then move through cleansing, a facial mask, and a hydrating finish.</p></details>
+            <details><summary>Can I try the facial animation again?</summary><p>Yes. Scroll back through the ritual or choose Before, Apply, Treat, or Reveal to revisit a stage. <a href="#ritual" data-ritual-link>Return to the ritual</a>.</p></details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="container footer-inner">
+        <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true">✳</span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
+        <p>Veloura is a med spa website concept.</p>
+        <a class="footer-up" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+      </div>
+    </footer>
+  </div>
+  <dialog class="panel" id="treatment-dialog" aria-labelledby="treatment-title">
+    <div class="panel-inner">
+      <form method="dialog"><button class="close" aria-label="Close treatment details">×</button></form>
+      <p class="eyebrow"><span class="eyebrow-line"></span> THE TREATMENT MENU</p>
+      <h2 id="treatment-title"></h2>
+      <p id="treatment-description"></p>
+      <button class="button button-dark" type="button" id="treatment-book">Choose This Treatment</button>
+    </div>
+  </dialog>
+  <dialog class="panel" id="booking-dialog" aria-labelledby="booking-title">
+    <div class="panel-inner">
+      <form method="dialog"><button class="close" aria-label="Close booking">×</button></form>
+      <p class="eyebrow"><span class="eyebrow-line"></span> PLAN YOUR VISIT</p>
+      <h2 id="booking-title">Book a consultation.</h2>
+      <form id="booking-form">
+        <p>Choose a treatment and a preferred time to try the booking preview.</p>
+        <label for="service">Treatment</label>
+        <select id="service" name="service">
+          <option value="consultation">Skin Consultation</option>
+          <option value="facial">Signature Facial</option>
+          <option value="infusion">Hydration Infusion</option>
+        </select>
+        <label for="time">Preferred time</label>
+        <select id="time" name="time">
+          <option>Weekday morning</option><option>Weekday afternoon</option><option>Weekend</option>
+        </select>
+        <button class="button button-dark" type="submit">Preview Request</button>
+      </form>
+      <div id="booking-result" hidden>
+        <p id="booking-summary" role="status" tabindex="-1"></p>
+        <p>This is a booking preview. Appointment scheduling will open when a clinic connects its booking system.</p>
+        <form method="dialog"><button class="button button-dark">Done</button></form>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
