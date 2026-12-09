@@ -25,8 +25,7 @@ topEdgeImage.alt = "";
 topEdgeImage.src = wallpaper.currentSrc || wallpaper.src;
 topEdge.append(topEdgeImage);
 portrait.prepend(topEdge);
-const productStory = ritual.querySelector(".product-story");
-const productChapters = [...ritual.querySelectorAll(".product-chapter")];
+const clayImage = ritual.querySelector(".clay-source");
 const sceneCanvas = ritual.querySelector(".portrait-canvas");
 const sceneContext = sceneCanvas.getContext("2d");
 const finishCanvas = portrait.querySelector(".portrait-after");
@@ -129,40 +128,26 @@ function resetCanvas(context) {
 }
 
 function prepareFaceLayers() {
-  if (faceLayersReady || !(wallpaper.complete && wallpaper.naturalWidth)) return;
+  if (faceLayersReady || !(wallpaper.complete && wallpaper.naturalWidth && clayImage.complete && clayImage.naturalWidth)) return;
 
   const skin = new Path2D("M 1263 170 C 1342 167 1393 209 1408 280 C 1422 318 1425 388 1410 440 C 1390 502 1340 549 1266 553 C 1197 553 1144 522 1120 469 C 1097 420 1099 364 1110 308 C 1117 252 1133 209 1176 185 C 1203 170 1228 168 1263 170 Z");
   const clay = clayCanvas.getContext("2d");
   resetCanvas(clay);
-  // Build the clay from this exact portrait, retaining its contours and lighting.
-  // No second face, warped cutout, or replacement facial features are composited.
-  clay.drawImage(wallpaper, 0, 0, naturalWidth, naturalHeight);
-  const pixels = clay.getImageData(0, 0, clayCanvas.width, clayCanvas.height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const light = (.2126 * pixels.data[i] + .7152 * pixels.data[i + 1] + .0722 * pixels.data[i + 2]) / 255;
-    const shade = .53 + light * .53;
-    pixels.data[i] = 215 * shade;
-    pixels.data[i + 1] = 164 * shade;
-    pixels.data[i + 2] = 148 * shade;
+  clay.setTransform(1, 0, 0, 1, 0, 0);
+  clay.globalAlpha = .94;
+  // Align the cutout's eyes, nose, lips and chin with the same features in the portrait.
+  const maskRows = [[198, 175], [389, 338], [527, 406], [615, 460], [738, 550]];
+  const maskLeft = Math.round(1098 * drawingScale);
+  const maskWidth = Math.round(331 * drawingScale);
+  for (let index = 1; index < maskRows.length; index += 1) {
+    const [sourceTop, portraitTop] = maskRows[index - 1];
+    const [sourceBottom, portraitBottom] = maskRows[index];
+    const top = Math.round(portraitTop * drawingScale);
+    const bottom = Math.round(portraitBottom * drawingScale);
+    clay.drawImage(clayImage, 556, sourceTop, 432, sourceBottom - sourceTop,
+      maskLeft, top, maskWidth, bottom - top);
   }
-  clay.putImageData(pixels, 0, 0);
-  const maskShape = new Path2D("M1263 181 C1330 179 1380 217 1395 282 C1406 323 1409 386 1395 434 C1377 492 1327 536 1266 540 C1204 540 1157 510 1136 462 C1116 416 1118 366 1128 311 C1135 260 1148 219 1184 198 C1207 183 1234 180 1263 181Z");
-  resetCanvas(trailContext);
-  trailContext.fillStyle = "white";
-  trailContext.filter = "blur(2px)";
-  trailContext.fill(maskShape);
-  trailContext.globalCompositeOperation = "destination-out";
-  // Follow her own eyebrows, eyelids, nostrils and mouth; leave these uncovered.
-  for (const [x, y, rx, ry, angle] of [[1187, 310, 67, 48, -.10], [1345, 310, 65, 48, .10], [1265, 399, 39, 23, 0], [1266, 460, 76, 34, 0]]) {
-    trailContext.beginPath();
-    trailContext.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
-    trailContext.fill();
-  }
-  trailContext.filter = "none";
-  trailContext.globalCompositeOperation = "source-over";
-  clay.globalCompositeOperation = "destination-in";
-  clay.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
-  clay.globalCompositeOperation = "source-over";
+  clay.globalAlpha = 1;
 
   const finish = finishCanvas.getContext("2d");
   resetCanvas(finish);
@@ -316,50 +301,40 @@ function renderComparison(dock, sweep, comparisonTop) {
   setComparisonPosition(divider);
 }
 
-function treatmentFrame(view, product = 0, productProgress = 0) {
-  const narrow = narrowScreen.matches;
-  const ratio = 6 / 5;
-  const width = Math.min(view.width * (narrow ? .90 : .43), view.height * (narrow ? .47 : .72) * ratio);
-  const height = width / ratio;
-  const center = mix(view.width * .5, view.width * (narrow ? .5 : .30), product);
-  const top = mix((view.height - height) * (narrow ? .19 : .46), view.height * (narrow ? .055 : .13), product);
-  const scale = Math.min(width * .72 / face.width, height * .8 / face.height) * (1 + product * (.08 + .08 * productProgress));
-  return { left: center - width / 2, top, width, height, scale,
-    x: center - face.x * scale,
-    y: top + height * .44 - face.eyeY * scale };
-}
-
-function placePortrait(view, move, dock, product, productProgress) {
+function placePortrait(view, move, dock) {
   const plane = cameraPlane(view, move);
-  const frame = treatmentFrame(view, product, productProgress);
-  const target = comparisonFrame(view);
-  comparison.style.setProperty("--compare-photo-x", (target.x - target.left) + "px");
-  comparison.style.setProperty("--compare-photo-y", (target.y - target.top) + "px");
-  comparison.style.setProperty("--compare-photo-w", (naturalWidth * target.scale) + "px");
-  for (const key of ["x", "y", "scale"]) plane[key] = mix(mix(plane[key], frame[key], move), target[key], dock);
-  plane.angle *= (1 - move) * (1 - dock);
-  plane.cos = Math.cos(plane.angle * Math.PI / 180);
-  plane.sin = Math.sin(plane.angle * Math.PI / 180);
-  const box = {
-    left: mix(frame.left * move, target.left, dock),
-    top: mix(frame.top * move, target.top, dock),
-    width: mix(mix(view.width, frame.width, move), target.width, dock),
-    height: mix(mix(view.height, frame.height, move), target.height, dock)
-  };
-  const clip = "inset(" + [box.top, view.width - box.left - box.width, view.height - box.top - box.height, box.left].map(edge => edge.toFixed(2) + "px").join(" ") + " round " + (move * 4).toFixed(2) + "px)";
+  let clip = "none";
+
+  if (dock > 0 || reducedMotion.matches) {
+    const target = comparisonFrame(view);
+    comparison.style.setProperty("--compare-photo-x", (target.x - target.left) + "px");
+    comparison.style.setProperty("--compare-photo-y", (target.y - target.top) + "px");
+    comparison.style.setProperty("--compare-photo-w", (naturalWidth * target.scale) + "px");
+    if (dock < 1 && dock > 0) {
+      plane.x = mix(plane.x, target.x, dock);
+      plane.y = mix(plane.y, target.y, dock);
+      plane.scale = mix(plane.scale, target.scale, dock);
+      const inset = ease(between(dock, .08, 1));
+      const top = target.top * inset;
+      const right = (view.width - target.left - target.width) * inset;
+      const bottom = (view.height - target.top - target.height) * inset;
+      const left = target.left * inset;
+      clip = "inset(" + [top, right, bottom, left].map((edge) => edge + "px").join(" ") + ")";
+    }
+    stage.style.setProperty("--landing-left", (target.left - comparison.clientLeft) + "px");
+    stage.style.setProperty("--landing-top", (target.top - comparison.clientTop) + "px");
+    stage.style.setProperty("--landing-width", comparison.offsetWidth + "px");
+    stage.style.setProperty("--landing-height", comparison.offsetHeight + "px");
+  }
+
   portrait.style.setProperty("--portrait-x", plane.x + "px");
   portrait.style.setProperty("--portrait-y", plane.y + "px");
   portrait.style.setProperty("--portrait-scale", plane.scale);
   portrait.style.setProperty("--portrait-angle", plane.angle + "deg");
   stage.style.setProperty("--portrait-clip", clip);
   portrait.style.setProperty("--portrait-opacity", dock >= 1 ? "0" : "1");
-  stage.style.setProperty("--landing-left", box.left + "px");
-  stage.style.setProperty("--landing-top", box.top + "px");
-  stage.style.setProperty("--landing-width", box.width + "px");
-  stage.style.setProperty("--landing-height", box.height + "px");
-  stage.style.setProperty("--landing-opacity", dock < 1 ? move : 0);
-  plane.frameLeft = box.left;
-  plane.frameRight = box.left + box.width;
+  stage.style.setProperty("--landing-opacity", dock < 1 ? ease(between(dock, .24, .92)) : 0);
+
   return plane;
 }
 
@@ -371,7 +346,7 @@ function placeProp(prop, point, amount, plane, angle, mirrored = false) {
   }
 
   const side = mirrored ? -prop.side : prop.side;
-  const offscreen = side < 0 ? plane.frameLeft - prop.width * plane.scale : plane.frameRight + prop.width * plane.scale;
+  const offscreen = side < 0 ? -plane.width * .18 : plane.width * 1.18;
   const contactX = plane.x + (point.x * plane.cos - point.y * plane.sin) * plane.scale;
   const contactY = plane.y + (point.x * plane.sin + point.y * plane.cos) * plane.scale;
   const x = mix(offscreen, contactX, amount);
@@ -381,27 +356,27 @@ function placeProp(prop, point, amount, plane, angle, mirrored = false) {
   style.setProperty("--prop-width", (prop.width * plane.scale).toFixed(2) + "px");
   style.setProperty("--prop-angle", angle.toFixed(2) + "deg");
   style.setProperty("--prop-mirror", mirrored ? "-1" : "1");
-  style.setProperty("--prop-opacity", "1");
+  style.setProperty("--prop-opacity", clamp(amount * 3).toFixed(3));
 }
 
 function presence(progress, enterStart, enterEnd, exitStart, exitEnd) {
   return ease(between(progress, enterStart, enterEnd)) * (1 - ease(between(progress, exitStart, exitEnd)));
 }
 
-function renderScene(progress, view, dock, product = 0, productProgress = 0) {
+function renderScene(progress, view, dock) {
   const move = ease(between(progress, 0, .19));
   const leftPass = ease(between(progress, .225, .343));
   const rightPass = ease(between(progress, .377, .49));
   const remove = ease(between(progress, .723, .882));
   const glow = ease(between(progress, .766, .931));
 
-  stage.style.setProperty("--scene-light", ((1 - dock) * (1 - move)).toFixed(3));
+  stage.style.setProperty("--scene-light", (1 - dock).toFixed(3));
   stage.style.setProperty("--scene-vignette", move.toFixed(3));
   stage.style.setProperty("--opening-feather", (10 * (1 - move)).toFixed(2) + "%");
-  stage.style.setProperty("--gallery-opacity", Math.max(move, dock).toFixed(3));
+  stage.style.setProperty("--gallery-opacity", ease(between(dock, .08, .82)).toFixed(3));
   portrait.style.setProperty("--glow", glow.toFixed(3));
 
-  const plane = placePortrait(view, move, dock, product, productProgress);
+  const plane = placePortrait(view, move, dock);
   const paintFromRight = progress >= .36;
   const brushPoint = trackPoint(paintFromRight ? rightBrushTrack : leftBrushTrack, paintFromRight ? rightPass : leftPass);
   const rollerPoint = trackPoint(rollerTrack, ease(between(progress, .522, .673)));
@@ -431,12 +406,6 @@ function renderScene(progress, view, dock, product = 0, productProgress = 0) {
       sceneContext.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
     }
     sceneContext.globalCompositeOperation = "source-over";
-  }
-  if (faceLayersReady && product > 0 && productProgress < .38) {
-    // Revisit the very same clay layer during the first product chapter.
-    sceneContext.globalAlpha = product * (1 - ease(between(productProgress, .25, .38))) * (1 - dock);
-    sceneContext.drawImage(clayCanvas, 0, 0, naturalWidth, naturalHeight);
-    sceneContext.globalAlpha = 1;
   }
   paintSerum(progress, dropperPoint);
   paintRelight(progress);
@@ -474,10 +443,6 @@ function renderRitual(now = performance.now()) {
   const progress = clamp(-ritual.getBoundingClientRect().top / scrollRange());
   const dock = motion ? 1 - ease(between(comparisonTop, 1, view.height * .94)) : Number(comparisonTop < view.height);
   const sweep = between(-comparisonTop, 0, Math.max(1, comparisonChapter.offsetHeight - comparisonPin.offsetHeight));
-  const productTop = productStory.getBoundingClientRect().top;
-  const product = ease(between(view.height - productTop, 0, view.height));
-  const productProgress = between(-productTop, 0, Math.max(1, productStory.offsetHeight - view.height));
-  ritual.classList.toggle("is-framed", progress > .15);
   const index = stageBreaks.findLastIndex((start) => progress >= start);
   const elapsed = Math.min(34, Math.max(0, now - lastRenderTime));
   lastRenderTime = now;
@@ -492,13 +457,13 @@ function renderRitual(now = performance.now()) {
   const frame = [Math.round(sceneProgress * 10000), Math.round(progress * 10000), Math.round(dock * 10000), Math.round(sweep * 10000), view.width, view.height, faceLayersReady, motion, window.scrollY].join("/");
   if (frame === lastFrame) return;
   lastFrame = frame;
-  stageGuide.hidden = progress < .185 || dock > .28 || product > .05;
+  stageGuide.hidden = progress < .185 || dock > .28;
   ritual.style.setProperty("--opening-copy", motion ? 1 - ease(between(sceneProgress, .03, .15)) : 1);
   ritual.style.setProperty("--reveal-copy", motion ? 1 - ease(between(dock, .04, .42)) : 1);
   const seek = between(progress, .19, .981);
   ritualScrubber.value = String(Math.round(seek * 1000));
   ritualScrubber.style.setProperty("--seek", (seek * 100).toFixed(2) + "%");
-  renderScene(motion ? sceneProgress : (index === 1 ? .489 : stops[index]), view, dock, product, productProgress);
+  renderScene(motion ? sceneProgress : (index === 1 ? .489 : stops[index]), view, dock);
   renderComparison(dock, sweep, comparisonTop);
   // Copy travels through the viewport with the scroll position; it never crossfades.
   const anchors = [0, .327, .627, .90];
@@ -507,16 +472,9 @@ function renderRitual(now = performance.now()) {
     chapterPosition += between(progress, anchors[i - 1], anchors[i]);
   }
   chapters.forEach((chapter, i) => {
-    const pitch = narrowScreen.matches && i > 0 ? .42 : 1.12;
-    const offset = (i - chapterPosition) * view.height * pitch - Math.max(dock, product) * view.height;
+    const offset = (i - chapterPosition) * view.height * 1.12 - dock * view.height;
     chapter.style.setProperty("--chapter-y", `${offset.toFixed(2)}px`);
   });
-  if (narrowScreen.matches) {
-    productStory.querySelectorAll(".product-copy, .product-intro").forEach(copy => {
-      const top = copy.getBoundingClientRect().top;
-      copy.style.setProperty("--product-copy-clip", Math.max(0, view.height * .47 - top).toFixed(2) + "px");
-    });
-  }
   showStage(index);
 }
 
@@ -543,7 +501,7 @@ ritualScrubber.addEventListener("input", () => {
 
 ritual.classList.add("is-enhanced");
 wallpaper.addEventListener("load", prepareFaceLayers);
-
+clayImage.addEventListener("load", prepareFaceLayers);
 prepareFaceLayers();
 ritual.querySelectorAll("a[href='#comparison']").forEach((link) => {
   link.addEventListener("click", (event) => {
@@ -660,19 +618,4 @@ bookingForm.addEventListener("submit", (event) => {
   bookingForm.hidden = true;
   bookingResult.hidden = false;
   bookingSummary.focus();
-});
-
-const productDetails = {
-  clay: { name: "Rose Clay Veil", description: "An example rose-clay facial mask with a creamy texture. In the illustration, the mask follows the original portrait's skin contours and is applied with the brush before being lifted away with a cloth." },
-  serum: { name: "Dew Drop Serum", description: "An example hydration serum with a fluid texture, inspired by the serum-and-roller step. The close-up keeps the original skin texture visible while exploring a softly lit finish." },
-  cream: { name: "Cloud Soft Cream", description: "An example finishing cream with a soft, velvety texture. It represents the final layer in the facial ritual, leading into the same-portrait before-and-after comparison." }
-};
-const productDialog = document.querySelector("#product-dialog");
-document.querySelectorAll("[data-product]").forEach(button => {
-  button.addEventListener("click", () => {
-    const item = productDetails[button.dataset.product];
-    document.querySelector("#product-title").textContent = item.name;
-    document.querySelector("#product-description").textContent = item.description;
-    productDialog.showModal();
-  });
 });
