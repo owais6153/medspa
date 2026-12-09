@@ -18,12 +18,8 @@ const compareRange = comparison.querySelector("#compare-range");
 const header = document.querySelector(".header");
 const wallpaper = portrait.querySelector(".portrait-image");
 const topEdge = document.createElement("div");
-const topEdgeImage = new Image();
 topEdge.className = "portrait-top";
 topEdge.setAttribute("aria-hidden", "true");
-topEdgeImage.alt = "";
-topEdgeImage.src = wallpaper.currentSrc || wallpaper.src;
-topEdge.append(topEdgeImage);
 portrait.prepend(topEdge);
 const clayImage = ritual.querySelector(".clay-source");
 const sceneCanvas = ritual.querySelector(".portrait-canvas");
@@ -50,8 +46,8 @@ const naturalWidth = 1672;
 const naturalHeight = 941;
 const face = { x: 1265, eyeY: 340, width: 350, height: 394 };
 const drawingScale = sceneCanvas.width / naturalWidth;
-const stops = [0, 0.327, 0.627, 0.973];
-const stageBreaks = [0, 0.195, 0.495, 0.705];
+const stops = [0, 0.28, 0.59, 0.92];
+const stageBreaks = [0, 0.18, 0.49, 0.71];
 const portraitLabels = [
   "Overhead view of a woman resting on a linen treatment bed",
   "A brush follows the forehead and cheeks and leaves rose clay",
@@ -66,6 +62,9 @@ let sceneProgress = null;
 let lastRenderTime = 0;
 let manualCompareAt = null;
 let faceLayersReady = false;
+let ambientEnabled = false;
+let ambientContext = null;
+let ambientGain = null;
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const between = (value, start, end) => clamp((value - start) / (end - start));
@@ -150,14 +149,16 @@ function prepareFaceLayers() {
   ]) trailContext.fill(new Path2D(opening));
   trailContext.filter = "none";
   trailContext.globalCompositeOperation = "source-over";
+  clay.filter = "saturate(1.12) contrast(1.025)";
   clay.drawImage(clayImage, 0, 0, naturalWidth, naturalHeight);
+  clay.filter = "none";
   clay.globalCompositeOperation = "destination-in";
   clay.drawImage(trailCanvas, 0, 0, naturalWidth, naturalHeight);
   clay.globalCompositeOperation = "source-over";
 
   const finish = finishCanvas.getContext("2d");
   resetCanvas(finish);
-  finish.filter = "brightness(1.15) saturate(.89) contrast(1.025)";
+  finish.filter = "brightness(1.10) saturate(.94) contrast(1.015)";
   finish.drawImage(wallpaper, 0, 0, naturalWidth, naturalHeight);
   finish.filter = "none";
   for (const [x, y, radius, opacity] of [[1250, 238, 78, .13], [1180, 391, 70, .20], [1356, 386, 70, .20], [1265, 368, 31, .11]]) {
@@ -195,7 +196,7 @@ function paintTrail(track, progress, diameter, finish = false) {
   trailContext.lineJoin = "round";
   trailContext.strokeStyle = "#fff";
   trailContext.shadowColor = "#fff";
-  trailContext.shadowBlur = 12;
+  trailContext.shadowBlur = 19;
   trailContext.stroke();
   trailContext.shadowBlur = 0;
 
@@ -259,9 +260,9 @@ function cameraPlane(view, move) {
   const openingFocus = narrow ? view.width * .52 : Math.min(view.width * .75, view.width - openingScale * 213 - 12);
   const focusX = mix(openingFocus, view.width * .5, move);
   const openingEye = narrow ? (view.height < 675 ? .515 : .54) : .385;
-  const treatmentEye = narrow ? (view.height < 675 ? .32 : .36) : .445;
+  const treatmentEye = narrow ? (view.height < 675 ? .34 : .38) : .42;
   const focusY = view.height * mix(openingEye, treatmentEye, move);
-  const angle = reducedMotion.matches ? 0 : mix(narrow ? -3 : -4.5, 0, move);
+  const angle = reducedMotion.matches ? 0 : mix(narrow ? -2.2 : -3.5, 0, move);
   const radians = angle * Math.PI / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
@@ -297,13 +298,12 @@ function renderComparison(dock, sweep, comparisonTop) {
     ? 1 - ease(between(comparisonTop, 1, 28))
     : ease(between(dock, .25, .83));
   comparisonChapter.style.setProperty("--comparison-copy", copyOpacity.toFixed(3));
+  comparisonChapter.style.setProperty("--comparison-offset", `${((1 - ease(between(dock, .15, 1))) * 35).toFixed(2)}px`);
   compareRange.disabled = !visible;
 
-  if (manualCompareAt !== null && Math.abs(window.scrollY - manualCompareAt) > 2) manualCompareAt = null;
+  if (manualCompareAt !== null && !visible) manualCompareAt = null;
   if (manualCompareAt !== null) return;
-  const divider = reducedMotion.matches ? 50 : sweep <= .78
-    ? 100 * ease(between(sweep, .02, .78))
-    : mix(100, 50, ease(between(sweep, .82, 1)));
+  const divider = reducedMotion.matches ? 50 : mix(50, 62, Math.sin(Math.PI * sweep));
   setComparisonPosition(divider);
 }
 
@@ -370,11 +370,11 @@ function presence(progress, enterStart, enterEnd, exitStart, exitEnd) {
 }
 
 function renderScene(progress, view, dock) {
-  const move = ease(between(progress, 0, .19));
+  const move = ease(between(progress, 0, .215));
   const leftPass = ease(between(progress, .225, .343));
   const rightPass = ease(between(progress, .377, .49));
   const remove = ease(between(progress, .723, .882));
-  const glow = ease(between(progress, .766, .931));
+  const glow = ease(between(progress, .78, .96));
 
   stage.style.setProperty("--scene-light", (1 - dock).toFixed(3));
   stage.style.setProperty("--scene-vignette", move.toFixed(3));
@@ -389,7 +389,7 @@ function renderScene(progress, view, dock) {
   const dropperPoint = trackPoint(dropperTrack, ease(between(progress, .512, .64)));
   const clothPoint = trackPoint(clothTrack, remove);
   const brushPresence = paintFromRight ? presence(progress, .36, .377, .49, .522) : presence(progress, .193, .225, .343, .36);
-  const brushAngle = paintFromRight ? 6 - 12 * Math.sin(rightPass * Math.PI) : -7 + 12 * Math.sin(leftPass * Math.PI);
+  const brushAngle = paintFromRight ? 6 - 17 * Math.sin(rightPass * Math.PI) : -7 + 17 * Math.sin(leftPass * Math.PI);
   placeProp(props.brush, brushPoint, brushPresence, plane, brushAngle, paintFromRight);
   placeProp(props.roller, rollerPoint, presence(progress, .492, .532, .665, .709), plane, -6 + 18 * Math.sin(progress * 13));
   placeProp(props.dropper, dropperPoint, presence(progress, .507, .544, .626, .682), plane, -7 + 6 * Math.sin(progress * 18));
@@ -413,6 +413,11 @@ function renderScene(progress, view, dock) {
     }
     sceneContext.globalCompositeOperation = "source-over";
   }
+  if (faceLayersReady && brushPresence > .8 && (leftPass > .04 || rightPass > .04)) {
+    const shine = sceneContext.createRadialGradient(brushPoint.x,brushPoint.y,1,brushPoint.x,brushPoint.y,42);
+    shine.addColorStop(0,"rgba(255,225,210,.19)"); shine.addColorStop(1,"rgba(255,225,210,0)");
+    sceneContext.fillStyle=shine; sceneContext.fillRect(brushPoint.x-42,brushPoint.y-42,84,84);
+  }
   paintSerum(progress, dropperPoint);
   paintRelight(progress);
 }
@@ -430,6 +435,7 @@ function showStage(index) {
   previous.removeAttribute("data-active");
   previous.inert = true;
   selectedStage = index;
+  document.querySelector("[data-stage-number]").textContent = String(index + 1).padStart(2, "0");
   portrait.setAttribute("aria-label", portraitLabels[index]);
   stepButtons.forEach((button, number) => {
     if (number === index) button.setAttribute("aria-current", "step");
@@ -463,7 +469,12 @@ function renderRitual(now = performance.now()) {
   const frame = [Math.round(sceneProgress * 10000), Math.round(progress * 10000), Math.round(dock * 10000), Math.round(sweep * 10000), view.width, view.height, faceLayersReady, motion, window.scrollY].join("/");
   if (frame === lastFrame) return;
   lastFrame = frame;
-  stageGuide.hidden = progress < .185 || dock > .28;
+  stageGuide.hidden = progress < .115 || dock > .32;
+  header.classList.toggle("is-scrolled", window.scrollY > 55);
+  header.classList.toggle("is-ritual", progress > .105 && dock < .96);
+  const sound = document.querySelector(".sound-toggle");
+  sound.hidden = dock > .38;
+  if (dock > .6 && ambientEnabled) setAmbient(false);
   ritual.style.setProperty("--opening-copy", motion ? 1 - ease(between(sceneProgress, .03, .15)) : 1);
   ritual.style.setProperty("--reveal-copy", motion ? 1 - ease(between(dock, .04, .42)) : 1);
   const seek = between(progress, .19, .981);
@@ -472,14 +483,14 @@ function renderRitual(now = performance.now()) {
   renderScene(motion ? sceneProgress : (index === 1 ? .489 : stops[index]), view, dock);
   renderComparison(dock, sweep, comparisonTop);
   // Copy travels through the viewport with the scroll position; it never crossfades.
-  const anchors = [0, .327, .627, .90];
+  const transitions = [[.055, .19],[.40,.55],[.64,.78]];
   let chapterPosition = 0;
-  for (let i = 1; i < anchors.length; i += 1) {
-    chapterPosition += between(progress, anchors[i - 1], anchors[i]);
-  }
+  for (const [start,end] of transitions) chapterPosition += ease(between(progress,start,end));
   chapters.forEach((chapter, i) => {
-    const offset = (i - chapterPosition) * view.height * 1.12 - dock * view.height;
+    const offset = (i - chapterPosition) * view.height * 1.1 - ease(between(dock,.05,.55)) * view.height;
     chapter.style.setProperty("--chapter-y", `${offset.toFixed(2)}px`);
+    const drift = Math.max(-1, Math.min(1, i - chapterPosition));
+    chapter.style.setProperty("--chapter-x", `${(drift * (i % 2 ? 42 : -42)).toFixed(1)}px`);
   });
   showStage(index);
 }
@@ -564,15 +575,15 @@ header.addEventListener("keydown", (event) => {
 
 const treatments = {
   facial: {
-    name: "Signature Facial",
+    name: "Signature Facial", duration: "60 min", price: "$125", benefits: "A quiet, guided facial centered on cleansing, a soft mask and a hydrated-looking finish.",
     description: "Start with a gentle cleanse, then take a pause with a cool, creamy facial mask. The ritual closes with a hydrating finish."
   },
   infusion: {
-    name: "Hydration Infusion",
+    name: "Hydration Infusion", duration: "45 min", price: "$95", benefits: "Explore a serum-led experience designed around comfort and a fresh, dewy appearance.",
     description: "A facial centered on a hydrating serum and a gentle, hands-on application. Your visit starts with a conversation about how your skin feels."
   },
   consultation: {
-    name: "Skin Consultation",
+    name: "Skin Consultation", duration: "30 min", price: "$40", benefits: "Understand the menu, discuss preferences and questions, and decide on a comfortable starting point.",
     description: "Talk through your skin goals, sensitivities, and daily routine. Together, you can decide what kind of care fits your preferences."
   }
 };
@@ -587,21 +598,30 @@ const bookingSummary = document.querySelector("#booking-summary");
 const serviceChoice = document.querySelector("#service");
 const timeChoice = document.querySelector("#time");
 let selectedTreatment = "consultation";
+let treatmentReturnFocus = null;
 let bookingReturnFocus = null;
 
+function openTreatment(key) {
+  treatmentReturnFocus = document.activeElement;
+  selectedTreatment = key;
+  const treatment = treatments[key];
+  treatmentTitle.textContent = treatment.name;
+  treatmentDescription.textContent = treatment.description;
+  document.querySelector("#treatment-duration").textContent = treatment.duration;
+  document.querySelector("#treatment-price").textContent = treatment.price;
+  document.querySelector("#treatment-benefits").textContent = treatment.benefits;
+  treatmentDialog.showModal();
+}
 document.querySelectorAll("[data-treatment]").forEach((button) => {
-  button.addEventListener("click", () => {
-    selectedTreatment = button.dataset.treatment;
-    const treatment = treatments[selectedTreatment];
-    treatmentTitle.textContent = treatment.name;
-    treatmentDescription.textContent = treatment.description;
-    treatmentDialog.showModal();
-  });
+  button.addEventListener("click", () => openTreatment(button.dataset.treatment));
 });
 
 function openBooking(treatment = "consultation", returnFocus = document.activeElement) {
   bookingReturnFocus = returnFocus;
   bookingForm.reset();
+  const now = new Date();
+  const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+  document.querySelector("#visit-date").min = localDate;
   serviceChoice.value = treatment;
   bookingForm.hidden = false;
   bookingResult.hidden = true;
@@ -613,15 +633,130 @@ document.querySelectorAll("[data-book]").forEach((button) => {
 });
 document.querySelector("#treatment-book").addEventListener("click", () => {
   treatmentDialog.close();
-  openBooking(selectedTreatment, document.querySelector(`[data-treatment="${selectedTreatment}"]`));
+  openBooking(selectedTreatment, treatmentReturnFocus || document.querySelector(`[data-treatment="${selectedTreatment}"]`));
 });
 bookingDialog.addEventListener("close", () => {
   bookingReturnFocus?.focus({ preventScroll: true });
 });
 bookingForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  bookingSummary.textContent = `${treatments[serviceChoice.value].name} · ${timeChoice.value}`;
+  const date = document.querySelector("#visit-date").value;
+  const dateText = date ? new Date(date + "T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"}) : "Flexible date";
+  bookingSummary.textContent = `${treatments[serviceChoice.value].name}\n${dateText} · ${timeChoice.value}`;
   bookingForm.hidden = true;
   bookingResult.hidden = false;
   bookingSummary.focus();
 });
+
+// Original, non-musical ambient sound; never starts without a visitor's action.
+const soundButton = document.querySelector('.sound-toggle');
+function setAmbient(enabled) {
+  ambientEnabled = enabled;
+  if (ambientGain && ambientContext) {
+    ambientGain.gain.cancelScheduledValues(ambientContext.currentTime);
+    ambientGain.gain.setTargetAtTime(enabled ? .055 : 0, ambientContext.currentTime, .16);
+  }
+  soundButton.setAttribute('aria-pressed', String(enabled));
+  soundButton.setAttribute('aria-label', enabled ? 'Mute ambient sound' : 'Enable ambient sound');
+  soundButton.querySelector('[data-sound-label]').textContent = enabled ? 'Sound on' : 'Sound off';
+}
+soundButton.addEventListener('click', async () => {
+  if (ambientEnabled) { setAmbient(false); return; }
+  try {
+    if (!ambientContext) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      ambientContext = new Audio();
+      const size = ambientContext.sampleRate * 4;
+      const buffer = ambientContext.createBuffer(1,size,ambientContext.sampleRate);
+      const noiseData = buffer.getChannelData(0);
+      let last = 0;
+      for (let i=0;i<size;i++) { last=(last+ Math.random()*.038-.019)/1.018; noiseData[i]=last*3; }
+      const noise = ambientContext.createBufferSource(); noise.buffer=buffer; noise.loop=true;
+      const filter=ambientContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=640;
+      ambientGain=ambientContext.createGain();ambientGain.gain.value=0;
+      const modulation=ambientContext.createOscillator();modulation.frequency.value=.075;
+      const modulationGain=ambientContext.createGain();modulationGain.gain.value=220;
+      modulation.connect(modulationGain).connect(filter.frequency);modulation.start();
+      noise.connect(filter).connect(ambientGain).connect(ambientContext.destination);noise.start();
+    }
+    await ambientContext.resume(); setAmbient(true);
+  } catch { setAmbient(false); soundButton.querySelector('[data-sound-label]').textContent='Sound unavailable'; }
+});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && ambientEnabled) setAmbient(false); });
+
+// Two-step treatment explorer. Recommendations are menu navigation, never diagnosis.
+const finder = document.querySelector('[data-finder]');
+const finderPages = [...finder.querySelectorAll('[data-finder-page]')];
+const nextFinder = finder.querySelector('[data-finder-next]');
+const resultFinder = finder.querySelector('[data-finder-result]');
+let finderService = 'consultation';
+function showFinderPage(index) {
+  finderPages.forEach((page,i)=>page.hidden=i!==index);
+  finder.querySelector('[data-finder-step]').textContent=index===2?'COMPLETE':`0${index+1} / 02`;
+  finder.style.setProperty('--finder-progress',index===0?'50%':'100%');
+  const target=finderPages[index].querySelector('legend, h3');
+  if(target){ target.setAttribute('tabindex','-1');target.focus({preventScroll:true}); }
+}
+finder.addEventListener('change',()=>{
+  nextFinder.disabled=!finder.querySelector('[name="skin-goal"]:checked');
+  resultFinder.disabled=!finder.querySelector('[name="skin-pace"]:checked');
+});
+nextFinder.addEventListener('click',()=>showFinderPage(1));
+finder.querySelector('[data-finder-back]').addEventListener('click',()=>showFinderPage(0));
+resultFinder.addEventListener('click',()=>{
+  const goal=finder.querySelector('[name="skin-goal"]:checked')?.value;
+  const pace=finder.querySelector('[name="skin-pace"]:checked')?.value;
+  if (!goal||!pace) return;
+  finderService=pace==='conversation'||goal==='unsure'?'consultation':goal==='hydration'?'infusion':'facial';
+  const treatment=treatments[finderService];
+  finder.querySelector('[data-finder-name]').textContent=treatment.name;
+  finder.querySelector('[data-finder-description]').textContent=treatment.benefits;
+  showFinderPage(2);
+});
+finder.querySelector('[data-finder-reset]').addEventListener('click',()=>{
+  finder.querySelectorAll('input[type=radio]').forEach(i=>i.checked=false);
+  nextFinder.disabled=true;resultFinder.disabled=true;showFinderPage(0);
+});
+finder.querySelector('[data-finder-book]').addEventListener('click',()=>openTreatment(finderService));
+
+const ingredients = {
+  clay:{num:'01',tag:'THE FIRST TOUCH',title:'Soft as a whisper.',description:'A creamy clay-inspired mask is gently brushed across the skin, making room for a quiet moment before the next step.',caption:'Texture · Silky and creamy',image:'treatment-consultation.webp',alt:'Rose clay mask and serum on a stone ledge'},
+  serum:{num:'02',tag:'A MOMENT OF HYDRATION',title:'A drop of stillness.',description:'A light serum and a slow facial roller bring a sense of rhythm to the ritual. The quiet, deliberate movement is part of the experience.',caption:'Texture · Weightless and fluid',image:'treatment-infusion.webp',alt:'A delicate serum droplet on a cheek'},
+  finish:{num:'03',tag:'THE SOFT FINISH',title:'A gentle return.',description:'A soft cloth lifts the mask and a final layer of care completes the experience, leaving time to enjoy the moment before you leave.',caption:'Texture · Soft and comforting',image:'treatment-facial.webp',alt:'A facial treatment with a soft towel'}
+};
+const ingredientImage=document.querySelector('[data-ingredient-image]');
+document.querySelectorAll('[data-ingredient]').forEach(button=>button.addEventListener('click',()=>{
+  const item=ingredients[button.dataset.ingredient];
+  document.querySelectorAll('[data-ingredient]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  document.querySelector('[data-ingredient-number]').textContent=item.num;
+  document.querySelector('[data-ingredient-tag]').textContent=item.tag;
+  document.querySelector('[data-ingredient-title]').textContent=item.title;
+  document.querySelector('[data-ingredient-description]').textContent=item.description;
+  document.querySelector('[data-ingredient-caption]').textContent=item.caption;
+  ingredientImage.classList.remove('is-changing');
+  ingredientImage.src='./assets/'+item.image; ingredientImage.alt=item.alt;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>ingredientImage.classList.add('is-changing')));
+}));
+
+document.querySelector('[data-booking-edit]').addEventListener('click',()=>{bookingResult.hidden=true;bookingForm.hidden=false;serviceChoice.focus();});
+
+// Subtle editorial reveals, camera depth, and pointer feedback — standard focus and touch remain intact.
+if ('IntersectionObserver' in window) {
+  document.body.classList.add('motion-ready');
+  const reveal = new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');reveal.unobserve(e.target);}}),{threshold:.14});
+  document.querySelectorAll('.editorial-gallery .treatment-image,.ingredient-visual,.section-intro>div,.trust-copy').forEach(el=>reveal.observe(el));
+}
+const studioSection=document.querySelector('.studio');
+let studioFrame=false;
+function renderStudio(){studioFrame=false;if(reducedMotion.matches){studioSection.style.setProperty('--studio-shift','0px');return;}const rect=studioSection.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight)return;const progress=clamp((innerHeight-rect.top)/(innerHeight+rect.height));studioSection.style.setProperty('--studio-shift',`${mix(-rect.height*.035,rect.height*.035,progress).toFixed(1)}px`);}
+window.addEventListener('scroll',()=>{if(!studioFrame){studioFrame=true;requestAnimationFrame(renderStudio);}}, {passive:true});
+window.addEventListener('resize',renderStudio);renderStudio();
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+  const ring=document.querySelector('.cursor-ring');
+  document.addEventListener('pointermove',e=>{if(reducedMotion.matches)return;ring.style.left=e.clientX+'px';ring.style.top=e.clientY+'px';ring.classList.toggle('is-visible',!!e.target.closest('.button,.treatment-image,.ingredient-tab,.step'));},{passive:true});
+  document.addEventListener('pointerleave',()=>ring.classList.remove('is-visible'));
+  document.querySelectorAll('.button').forEach(button=>{
+    button.addEventListener('pointermove',e=>{if(reducedMotion.matches||button.disabled)return;const r=button.getBoundingClientRect();button.style.setProperty('--mag-x',`${(e.clientX-r.left-r.width/2)*.10}px`);button.style.setProperty('--mag-y',`${(e.clientY-r.top-r.height/2)*.17}px`);});
+    button.addEventListener('pointerleave',()=>{button.style.removeProperty('--mag-x');button.style.removeProperty('--mag-y');});
+  });
+}

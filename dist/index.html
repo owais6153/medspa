@@ -18,7 +18,7 @@
   <a class="skip" href="#treatments">Skip to treatments</a>
   <div class="opening" id="top">
     <header class="header">
-      <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true">✳</span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
+      <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M16 3v26M3 16h26M6.8 6.8l18.4 18.4M6.8 25.2 25.2 6.8"/><circle cx="16" cy="16" r="2" fill="currentColor" stroke="none"/></svg></span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
       <nav class="nav" id="site-nav" aria-label="Main navigation">
         <a href="#ritual" data-ritual-link>The Ritual</a>
@@ -36,7 +36,7 @@
             <div class="comparison-backdrop" aria-hidden="true"></div>
             <div class="portrait-frame">
               <div class="portrait" role="img" aria-label="Overhead view of a woman resting on a linen treatment bed">
-                <div class="portrait-edge" aria-hidden="true"><img src="./assets/ritual-wallpaper.webp" width="1672" height="941" alt=""></div>
+                <div class="portrait-edge" aria-hidden="true"></div>
                 <img class="portrait-image" src="./assets/ritual-wallpaper.webp" width="1672" height="941" fetchpriority="high" alt="">
                 <canvas class="portrait-after" width="1254" height="706" aria-hidden="true"></canvas>
                 <canvas class="portrait-canvas" width="1254" height="706" aria-hidden="true"></canvas>
@@ -52,6 +52,7 @@
             </div>
           </div>
           <div class="stage-guide" hidden>
+            <span class="stage-counter" aria-live="polite" aria-atomic="true"><span data-stage-number>01</span> / 04</span>
             <input class="ritual-scrubber" type="range" min="0" max="1000" value="0" aria-label="Scrub through the facial">
             <div class="stage-steps" role="group" aria-label="Facial ritual stages">
               <button type="button" class="step" data-stage="0" aria-current="step">Before</button>
@@ -59,8 +60,9 @@
               <button type="button" class="step" data-stage="2">Treat</button>
               <button type="button" class="step" data-stage="3">Reveal</button>
             </div>
-            <a class="stage-skip" href="#comparison">Skip to Comparison</a>
+            <a class="stage-skip" href="#comparison">Skip ritual</a>
           </div>
+        <button class="sound-toggle" type="button" aria-pressed="false" aria-label="Enable ambient sound"><span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span data-sound-label>Sound off</span></button>
         </div>
         <div class="ritual-story">
           <div class="ritual-sequence">
@@ -109,8 +111,8 @@
                 <div class="comparison-copy">
                   <p class="eyebrow"><span class="eyebrow-line"></span> AFTER THE RITUAL</p>
                   <h2 id="comparison-title" tabindex="-1">Before &amp; <em>after.</em></h2>
-                  <p>Scroll or drag the divider to compare the bare-skin portrait with the dewy finish.</p>
-                  <p class="comparison-note">Facial illustration.</p>
+                  <p>Drag the divider to compare the bare-skin portrait with the dewy finish.</p>
+                  <p class="comparison-note">Illustrative result, not a clinical patient photograph. Individual results vary.</p>
                 </div>
                 <div class="compare-view" data-comparison>
                   <div class="compare-layer">
@@ -141,41 +143,62 @@
             <div><p class="eyebrow"><span class="eyebrow-line"></span> THE TREATMENT MENU</p><h2 id="treatments-title">Care for the skin<br><em>you live in.</em></h2></div>
             <p>Come in for a facial, get curious about skin treatments, or start with a conversation about what your skin needs.</p>
           </div>
-          <div class="treatment-grid">
+          <div class="treatment-grid editorial-gallery">
             <article class="treatment">
               <button class="treatment-image" type="button" data-treatment="facial" aria-label="Explore the Signature Facial"><img src="./assets/treatment-facial.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
-              <div class="treatment-info"><h3>Signature Facial</h3><p>A slow facial centered on cleansing, a creamy mask, and a hydrating finish.</p><div class="treatment-meta"><span>Cleanse &middot; Mask &middot; Finish</span><span>Explore above &nearr;</span></div></div>
+              <div class="treatment-info"><h3>Signature Facial</h3><p>A slow facial centered on cleansing, a creamy mask, and a hydrating finish.</p><div class="treatment-meta"><span>60 min · $125*</span><span>Cleanse · Mask · Finish</span></div></div>
             </article>
             <article class="treatment">
               <button class="treatment-image" type="button" data-treatment="infusion" aria-label="Explore Hydration Infusion"><img src="./assets/treatment-infusion.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
-              <div class="treatment-info"><h3>Hydration Infusion</h3><p>A serum-led facial for skin that feels dry, tight, or out of balance.</p><div class="treatment-meta"><span>Serum &middot; Massage &middot; Hydrate</span><span>Explore above &nearr;</span></div></div>
+              <div class="treatment-info"><h3>Hydration Infusion</h3><p>A serum-led facial for skin that feels dry, tight, or out of balance.</p><div class="treatment-meta"><span>45 min · $95*</span><span>Serum · Massage · Hydrate</span></div></div>
             </article>
             <article class="treatment">
               <button class="treatment-image" type="button" data-treatment="consultation" aria-label="Explore the Skin Consultation"><img src="./assets/treatment-consultation.webp" width="512" height="1024" loading="lazy" alt=""><span aria-hidden="true">+</span></button>
-              <div class="treatment-info"><h3>Skin Consultation</h3><p>A conversation about your routine, preferences, and next steps.</p><div class="treatment-meta"><span>Listen &middot; Explore &middot; Plan</span><span>Explore above &nearr;</span></div></div>
+              <div class="treatment-info"><h3>Skin Consultation</h3><p>A conversation about your routine, preferences, and next steps.</p><div class="treatment-meta"><span>30 min · $40*</span><span>Listen · Explore · Plan</span></div></div>
             </article>
           </div>
-        </div>
+        <p class="menu-disclaimer">*Illustrative menu, durations and pricing for this website concept. Actual clinic pricing and availability must be confirmed.</p></div>
       </section>
       <section class="concerns" aria-labelledby="concerns-title">
         <div class="container">
           <div class="section-intro"><div><p class="eyebrow">LET YOUR SKIN LEAD</p><h2 id="concerns-title">How does your skin<br><em>feel today?</em></h2></div><p>You do not need to know every treatment name. Start with what you are feeling, and explore a little from there.</p></div>
-          <div class="concern-grid">
-            <button class="concern-card" type="button" data-treatment="infusion"><small>01 / REPLENISH</small><strong>A little thirsty.</strong><span class="concern-description">When dryness or tightness is on your mind, explore a ritual with hydration at its heart.</span><span class="card-link">Explore Hydration Infusion &nearr;</span></button>
-            <button class="concern-card" type="button" data-treatment="facial"><small>02 / RESET</small><strong>Ready for a pause.</strong><span class="concern-description">Make space for a cleanse, a comforting mask, and the simple pleasure of being cared for.</span><span class="card-link">Explore the Signature Facial &nearr;</span></button>
-            <button class="concern-card" type="button" data-treatment="consultation"><small>03 / UNDERSTAND</small><strong>Not quite sure.</strong><span class="concern-description">A changing routine, a new concern, or too many choices? Begin with a thoughtful conversation.</span><span class="card-link">Explore a Skin Consultation &nearr;</span></button>
+          <div class="finder" data-finder>
+            <div class="finder-image"><img src="./assets/treatment-facial.webp" alt="A gentle facial treatment" loading="lazy"><span class="finder-image-caption">A little time for yourself.</span></div>
+            <div class="finder-content">
+              <div class="finder-progress" aria-label="Finder progress"><span data-finder-step>01 / 02</span><span class="finder-track"><i></i></span></div>
+              <fieldset class="finder-step" data-finder-page="0"><legend>What brings you here today?</legend>
+                <label><input type="radio" name="skin-goal" value="hydration"><span><strong>More hydration</strong><small>My skin feels dry or tight.</small></span></label>
+                <label><input type="radio" name="skin-goal" value="relax"><span><strong>Time to reset</strong><small>I want a moment of calm and care.</small></span></label>
+                <label><input type="radio" name="skin-goal" value="unsure"><span><strong>Understand my skin</strong><small>I'd like to discuss my options.</small></span></label>
+                <button class="button button-dark" type="button" data-finder-next disabled>Continue</button>
+              </fieldset>
+              <fieldset class="finder-step" data-finder-page="1" hidden><legend>How would you like to begin?</legend>
+                <label><input type="radio" name="skin-pace" value="ritual"><span><strong>A guided ritual</strong><small>I'd like to explore an experience.</small></span></label>
+                <label><input type="radio" name="skin-pace" value="conversation"><span><strong>A conversation first</strong><small>I have questions or sensitivities.</small></span></label>
+                <div class="finder-actions"><button class="text-button" type="button" data-finder-back>Back</button><button class="button button-dark" type="button" data-finder-result disabled>Find my starting point</button></div>
+              </fieldset>
+              <div class="finder-result" data-finder-page="2" hidden aria-live="polite"><p class="eyebrow">YOUR STARTING POINT</p><h3 data-finder-name></h3><p data-finder-description></p><p class="finder-note">A starting point for exploring the menu, not a medical assessment.</p><div class="finder-actions"><button class="text-button" type="button" data-finder-reset>Start again</button><button class="button button-dark" type="button" data-finder-book>Explore this treatment</button></div></div>
+            </div>
           </div>
         </div>
       </section>
-      <section class="studio" id="studio" aria-labelledby="studio-title">
-        <div class="studio-image"><img src="./assets/treatment-consultation.webp" width="512" height="1024" loading="lazy" alt="A rose-colored serum bottle and a bowl of clay on a travertine ledge"></div>
-        <div class="studio-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> OUR APPROACH</p>
-          <h2 id="studio-title">Time to feel<br><em>at home in your skin.</em></h2>
-          <p>Every visit starts with how your skin feels today. We talk through your routine, what’s working for you, and the care you’re comfortable with.</p><p>There is room here for questions, preferences, and taking your time. The experience should feel as considered as the care itself.</p><ul class="studio-values"><li><span>01</span>A conversation before a treatment</li><li><span>02</span>Every step explained along the way</li><li><span>03</span>A routine that fits your everyday life</li></ul>
-          <button class="button button-outline" type="button" data-book>Book a Consultation</button>
+      <section class="ingredients paper" id="ritual-elements" aria-labelledby="ingredients-title">
+        <div class="container"><div class="section-intro"><div><p class="eyebrow"><span class="eyebrow-line"></span> THE LITTLE THINGS</p><h2 id="ingredients-title">A ritual in<br><em>three textures.</em></h2></div><p>Discover the simple textures and tools behind the signature facial, each chosen to make the experience feel unhurried.</p></div>
+          <div class="ingredient-layout"><div class="ingredient-visual"><img data-ingredient-image src="./assets/treatment-consultation.webp" loading="lazy" alt="Rose clay mask and facial serum"><span class="ingredient-index" data-ingredient-number>01</span></div><div class="ingredient-content">
+            <div class="ingredient-tabs" aria-label="Explore ritual elements"><button class="ingredient-tab" type="button" data-ingredient="clay" aria-pressed="true">01 · Rose clay</button><button class="ingredient-tab" type="button" data-ingredient="serum" aria-pressed="false">02 · Serum</button><button class="ingredient-tab" type="button" data-ingredient="finish" aria-pressed="false">03 · Finish</button></div>
+            <div class="ingredient-detail" aria-live="polite"><p class="eyebrow" data-ingredient-tag>THE FIRST TOUCH</p><h3 data-ingredient-title>Soft as a whisper.</h3><p data-ingredient-description>A creamy clay-inspired mask is gently brushed across the skin, making room for a quiet moment before the next step.</p><span class="ingredient-caption" data-ingredient-caption>Texture · Silky and creamy</span></div>
+          </div></div>
         </div>
       </section>
+      <section class="studio" id="studio" aria-labelledby="studio-title">
+        <div class="studio-image"><img src="./assets/treatment-suite.webp" width="1024" height="576" loading="lazy" alt="Illustration of a quiet sunlit spa suite with a sculptural arch"></div>
+        <div class="studio-overlay"><div class="container"><p class="eyebrow"><span class="eyebrow-line"></span> STEP INTO STILLNESS</p><h2 id="studio-title">Time to feel<br><em>at home in your skin.</em></h2><p>Imagine warm light, calm textures, and space to slow down. Every visit begins with listening to you.</p><button class="button button-outline" type="button" data-book>Plan your visit</button></div><span class="studio-caption">THE VELOURA SANCTUARY · CONCEPT</span></div>
+      </section>
+      <section class="trust paper" aria-labelledby="trust-title"><div class="container trust-layout"><div class="trust-copy"><p class="eyebrow">CARE WITH INTENTION</p><h2 id="trust-title">Confidence begins<br><em>with a conversation.</em></h2><p>Know who is caring for you, what is being recommended, and what to expect before you choose a treatment.</p><button class="button button-outline" data-book type="button">Meet your care journey</button></div><div class="trust-details">
+        <article><span class="trust-icon">01</span><div><h3>Your care team</h3><p>Practitioner names, qualifications, licensing and specialties will be listed here once verified by the clinic.</p></div></article>
+        <article><span class="trust-icon">02</span><div><h3>Informed, personal care</h3><p>Discuss your goals, questions, sensitivities and treatment suitability before making a decision.</p></div></article>
+        <article><span class="trust-icon">03</span><div><h3>Real experiences</h3><p>Verified client reviews and consented patient before-and-after photographs can be added when available. The facial animation is illustrative.</p></div></article>
+      </div></div></section>
       <section class="visit paper" id="your-visit" aria-labelledby="visit-title">
         <div class="container">
           <div class="section-intro"><div><p class="eyebrow">FROM HELLO TO YOUR NEXT STEP</p><h2 id="visit-title">An easier kind<br><em>of first visit.</em></h2></div><p>A little clarity makes it easier to settle in. Here is how we imagine your time at Veloura.</p></div>
@@ -203,18 +226,19 @@
     </main>
     <footer class="footer">
       <div class="container footer-inner">
-        <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true">✳</span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
+        <a class="brand" href="#top" aria-label="Veloura Med Spa home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M16 3v26M3 16h26M6.8 6.8l18.4 18.4M6.8 25.2 25.2 6.8"/><circle cx="16" cy="16" r="2" fill="currentColor" stroke="none"/></svg></span><span>veloura<span class="brand-period">.</span><small>MED SPA</small></span></a>
         <p>Veloura is a med spa website concept.</p>
         <a class="footer-up" href="#top">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </footer>
+    <div class="cursor-ring" aria-hidden="true"></div>
   </div>
   <dialog class="panel" id="treatment-dialog" aria-labelledby="treatment-title">
     <div class="panel-inner">
       <form method="dialog"><button class="close" aria-label="Close treatment details">×</button></form>
       <p class="eyebrow"><span class="eyebrow-line"></span> THE TREATMENT MENU</p>
       <h2 id="treatment-title"></h2>
-      <p id="treatment-description"></p>
+      <p id="treatment-description"></p><div class="treatment-facts"><div><span>Example duration</span><strong id="treatment-duration"></strong></div><div><span>Example price</span><strong id="treatment-price"></strong></div></div><p class="detail-note" id="treatment-benefits"></p><p class="detail-note">Illustrative concept menu. Actual pricing, suitability and timing must be confirmed.</p>
       <button class="button button-dark" type="button" id="treatment-book">Choose This Treatment</button>
     </div>
   </dialog>
@@ -224,23 +248,24 @@
       <p class="eyebrow"><span class="eyebrow-line"></span> PLAN YOUR VISIT</p>
       <h2 id="booking-title">Book a consultation.</h2>
       <form id="booking-form">
-        <p>Choose a treatment and a preferred time to try the booking preview.</p>
+        <p class="booking-kicker">01 / 02 · YOUR PREFERENCES</p><p>Choose a treatment, preferred day and time to prepare a consultation request preview.</p>
         <label for="service">Treatment</label>
         <select id="service" name="service">
           <option value="consultation">Skin Consultation</option>
           <option value="facial">Signature Facial</option>
           <option value="infusion">Hydration Infusion</option>
         </select>
+        <label for="visit-date">Preferred date (optional)</label><input type="date" id="visit-date" name="visit-date">
         <label for="time">Preferred time</label>
         <select id="time" name="time">
-          <option>Weekday morning</option><option>Weekday afternoon</option><option>Weekend</option>
+          <option>Morning</option><option>Afternoon</option><option>Flexible</option>
         </select>
-        <button class="button button-dark" type="submit">Preview Request</button>
+        <button class="button button-dark" type="submit">Review my request</button>
       </form>
       <div id="booking-result" hidden>
-        <p id="booking-summary" role="status" tabindex="-1"></p>
+        <p class="booking-kicker">02 / 02 · YOUR REQUEST</p><div class="booking-review"><p id="booking-summary" role="status" tabindex="-1"></p></div>
         <p>This is a booking preview. Appointment scheduling will open when a clinic connects its booking system.</p>
-        <form method="dialog"><button class="button button-dark">Done</button></form>
+        <div class="finder-actions"><button class="text-button" type="button" data-booking-edit>Edit preferences</button><form method="dialog"><button class="button button-dark">Done</button></form></div>
       </div>
     </div>
   </dialog>
