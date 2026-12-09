@@ -17,8 +17,7 @@ For a CLI deployment, run `npx vercel` from the repository root for a preview, o
 
 - Scroll-driven facial sequence with coordinated camera motion and a compact chapter scrubber.
 - Keyboard-operable before/after comparison and treatment gallery.
-- Optional original ambient audio; muted until activated and automatically muted when leaving the ritual.
-- Interactive treatment finder, ingredient gallery, and two-step consultation preview.
+- Interactive treatment finder, scroll-pinned ingredient gallery, and two-step consultation preview.
 - Responsive and reduced-motion styles.
 
 ## Before using for a real clinic

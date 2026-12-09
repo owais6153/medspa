@@ -50,7 +50,7 @@ const stageBreaks = [0, 0.18, 0.49, 0.71];
 const portraitLabels = [
   "Overhead view of a woman resting on a linen treatment bed",
   "A brush follows the forehead and cheeks and leaves rose clay",
-  "Golden serum droplets fall from a glass dropper onto the cheek",
+  "Golden serum droplets fall and absorb across the face",
   "A cloth lifts away the clay, revealing the same face with a dewy finish"
 ];
 
@@ -61,9 +61,6 @@ let sceneProgress = null;
 let lastRenderTime = 0;
 let manualCompareAt = null;
 let faceLayersReady = false;
-let ambientEnabled = false;
-let ambientContext = null;
-let ambientGain = null;
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const between = (value, start, end) => clamp((value - start) / (end - start));
@@ -100,7 +97,27 @@ const rightBrushTrack = makeTrack([
   [1379, 270], [1363, 227], [1324, 196], [1277, 195], [1290, 253], [1281, 319],
   [1270, 379], [1302, 408], [1360, 381], [1391, 399], [1376, 452], [1337, 505], [1273, 531]
 ]);
-const dropperTrack = makeTrack([[1415, 350], [1385, 344], [1368, 350], [1362, 352], [1365, 354]]);
+// Each bead has a fixed skin target. The applicator pauses over each target
+// as it dispenses, then glides to the next location.
+const serumDrops = [
+  {start:.528,end:.551,x:1360,y:408,size:5.2,fall:38},
+  {start:.568,end:.591,x:1176,y:409,size:5.0,fall:37},
+  {start:.608,end:.631,x:1258,y:238,size:4.7,fall:32},
+  {start:.650,end:.674,x:1264,y:516,size:4.4,fall:35}
+];
+function serumTip(drop) { return {x:drop.x,y:drop.y-drop.fall}; }
+function serumPosition(progress) {
+  for (let i=0;i<serumDrops.length-1;i++) {
+    const current=serumDrops[i], next=serumDrops[i+1];
+    if(progress<=current.end) return serumTip(current);
+    if(progress<next.start) {
+      const t=ease(between(progress,current.end,next.start));
+      const a=serumTip(current),b=serumTip(next);
+      return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t)-Math.sin(t*Math.PI)*24};
+    }
+  }
+  return serumTip(serumDrops[serumDrops.length-1]);
+}
 const clothTrack = makeTrack([
   [1408, 203], [1337, 198], [1260, 200], [1179, 218], [1132, 271],
   [1196, 299], [1288, 309], [1384, 336], [1400, 385], [1335, 415],
@@ -206,28 +223,29 @@ function paintTrail(track, progress, diameter, finish = false) {
   }
 }
 
-function paintSerum(progress, position) {
-  const droplets = [
-    { start: .535, end: .581, x: -3, y: 45, size: 5.5 },
-    { start: .558, end: .614, x: -9, y: 58, size: 4.7 },
-    { start: .589, end: .645, x: -15, y: 66, size: 4.1 }
-  ];
-  droplets.forEach((drop) => {
-    if (progress <= drop.start || progress >= drop.end) return;
+function paintSerum(progress) {
+  for (const drop of serumDrops) {
+    if (progress < drop.start || progress > drop.end + .047) continue;
+    const falling = progress < drop.end;
     const fall = between(progress, drop.start, drop.end);
-    const x = position.x + drop.x * fall;
-    const y = position.y + 5 + drop.y * fall * fall;
-    const dropLight = sceneContext.createRadialGradient(x - 1.5, y - 3, .4, x, y, drop.size * 1.6);
-    dropLight.addColorStop(0, "#fffaf4");
-    dropLight.addColorStop(.33, "#ffe3ac");
-    dropLight.addColorStop(1, "#b36c30");
-    sceneContext.globalAlpha = Math.sin(fall * Math.PI);
+    const absorb = ease(between(progress, drop.end, drop.end + .047));
+    const x = drop.x;
+    const y = drop.y - drop.fall + drop.fall * fall * fall;
+    const radius = drop.size * (falling ? mix(.55,1,fall) : mix(1,.15,absorb));
+    const opacity = falling ? ease(between(fall,0,.2)) : 1-absorb;
+    // The landing bead spreads very briefly, then shrinks and fades into the skin.
+    const spread = falling ? 1 : 1 + Math.sin(absorb*Math.PI)*.33;
+    const light = sceneContext.createRadialGradient(x-radius*.3,y-radius*.45,.1,x,y,radius*1.6);
+    light.addColorStop(0,"#fffaf4");
+    light.addColorStop(.35,"#ffe3ac");
+    light.addColorStop(1,"#b36c30");
+    sceneContext.globalAlpha=opacity;
     sceneContext.beginPath();
-    sceneContext.ellipse(x, y, drop.size * .78, drop.size * (1.05 + fall * .75), -.22, 0, 2 * Math.PI);
-    sceneContext.fillStyle = dropLight;
+    sceneContext.ellipse(x,y,radius*.78*spread,radius*(falling?1.05+fall*.65:.85),-.16,0,Math.PI*2);
+    sceneContext.fillStyle=light;
     sceneContext.fill();
-    sceneContext.globalAlpha = 1;
-  });
+    sceneContext.globalAlpha=1;
+  }
 }
 
 function paintRelight(progress) {
@@ -383,12 +401,12 @@ function renderScene(progress, view, dock) {
   const plane = placePortrait(view, move, dock);
   const paintFromRight = progress >= .36;
   const brushPoint = trackPoint(paintFromRight ? rightBrushTrack : leftBrushTrack, paintFromRight ? rightPass : leftPass);
-  const dropperPoint = trackPoint(dropperTrack, ease(between(progress, .50, .66)));
+  const dropperPoint = serumPosition(progress);
   const clothPoint = trackPoint(clothTrack, remove);
   const brushPresence = paintFromRight ? presence(progress, .36, .377, .49, .522) : presence(progress, .193, .225, .343, .36);
   const brushAngle = paintFromRight ? 6 - 17 * Math.sin(rightPass * Math.PI) : -7 + 17 * Math.sin(leftPass * Math.PI);
   placeProp(props.brush, brushPoint, brushPresence, plane, brushAngle, paintFromRight);
-  placeProp(props.dropper, dropperPoint, presence(progress, .49, .53, .665, .708), plane, -3 + 5 * Math.sin(progress * 17));
+  placeProp(props.dropper, dropperPoint, presence(progress, .49, .528, .675, .708), plane, -3 + 5 * Math.sin(progress * 17));
   placeProp(props.cloth, clothPoint, presence(progress, .69, .728, .885, .933), plane, 5 * Math.sin(remove * 5 * Math.PI));
 
   resetCanvas(sceneContext);
@@ -414,12 +432,7 @@ function renderScene(progress, view, dock) {
     shine.addColorStop(0,"rgba(255,225,210,.19)"); shine.addColorStop(1,"rgba(255,225,210,0)");
     sceneContext.fillStyle=shine; sceneContext.fillRect(brushPoint.x-42,brushPoint.y-42,84,84);
   }
-  paintSerum(progress, dropperPoint);
-  // Beads that have landed stay on the cheek until the cloth removes them.
-  for (const [at,x,y,r] of [[.581,1367,399,5],[.614,1358,413,4.5],[.645,1350,425,4]]) {
-    const opacity=ease(between(progress,at,at+.026))*(1-ease(between(progress,.72,.84)));
-    if(opacity>0){ const bead=sceneContext.createRadialGradient(x-1.5,y-1.5,.5,x,y,r);bead.addColorStop(0,"rgba(255,248,225,.95)");bead.addColorStop(.4,"rgba(255,214,142,.6)");bead.addColorStop(1,"rgba(112,69,26,0)");sceneContext.globalAlpha=opacity;sceneContext.fillStyle=bead;sceneContext.beginPath();sceneContext.ellipse(x,y,r*.75,r*1.3,-.15,0,Math.PI*2);sceneContext.fill();sceneContext.globalAlpha=1; }
-  }
+  paintSerum(progress);
   paintRelight(progress);
 }
 
@@ -462,7 +475,7 @@ function renderRitual(now = performance.now()) {
   if (!motion || dock > 0 || sceneProgress === null) {
     sceneProgress = progress;
   } else {
-    sceneProgress = mix(sceneProgress, progress, 1 - Math.exp(-elapsed / 42));
+    sceneProgress = mix(sceneProgress, progress, 1 - Math.exp(-elapsed / 34));
   }
   if (Math.abs(sceneProgress - progress) < .001) sceneProgress = progress;
   if (sceneProgress !== progress) requestRender();
@@ -473,9 +486,6 @@ function renderRitual(now = performance.now()) {
   stageGuide.hidden = progress < .115 || dock > .32;
   header.classList.toggle("is-scrolled", window.scrollY > 55);
   header.classList.toggle("is-ritual", progress > .105 && dock < .96);
-  const sound = document.querySelector(".sound-toggle");
-  sound.hidden = dock > .38;
-  if (dock > .6 && ambientEnabled) setAmbient(false);
   ritual.style.setProperty("--opening-copy", motion ? 1 - ease(between(sceneProgress, .03, .15)) : 1);
   ritual.style.setProperty("--reveal-copy", motion ? 1 - ease(between(dock, .04, .42)) : 1);
   const seek = between(progress, .19, .981);
@@ -649,42 +659,6 @@ bookingForm.addEventListener("submit", (event) => {
   bookingSummary.focus();
 });
 
-// Original, non-musical ambient sound; never starts without a visitor's action.
-const soundButton = document.querySelector('.sound-toggle');
-function setAmbient(enabled) {
-  ambientEnabled = enabled;
-  if (ambientGain && ambientContext) {
-    ambientGain.gain.cancelScheduledValues(ambientContext.currentTime);
-    ambientGain.gain.setTargetAtTime(enabled ? .055 : 0, ambientContext.currentTime, .16);
-  }
-  soundButton.setAttribute('aria-pressed', String(enabled));
-  soundButton.setAttribute('aria-label', enabled ? 'Mute ambient sound' : 'Enable ambient sound');
-  soundButton.querySelector('[data-sound-label]').textContent = enabled ? 'Sound on' : 'Sound off';
-}
-soundButton.addEventListener('click', async () => {
-  if (ambientEnabled) { setAmbient(false); return; }
-  try {
-    if (!ambientContext) {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      ambientContext = new Audio();
-      const size = ambientContext.sampleRate * 4;
-      const buffer = ambientContext.createBuffer(1,size,ambientContext.sampleRate);
-      const noiseData = buffer.getChannelData(0);
-      let last = 0;
-      for (let i=0;i<size;i++) { last=(last+ Math.random()*.038-.019)/1.018; noiseData[i]=last*3; }
-      const noise = ambientContext.createBufferSource(); noise.buffer=buffer; noise.loop=true;
-      const filter=ambientContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=640;
-      ambientGain=ambientContext.createGain();ambientGain.gain.value=0;
-      const modulation=ambientContext.createOscillator();modulation.frequency.value=.075;
-      const modulationGain=ambientContext.createGain();modulationGain.gain.value=220;
-      modulation.connect(modulationGain).connect(filter.frequency);modulation.start();
-      noise.connect(filter).connect(ambientGain).connect(ambientContext.destination);noise.start();
-    }
-    await ambientContext.resume(); setAmbient(true);
-  } catch { setAmbient(false); soundButton.querySelector('[data-sound-label]').textContent='Sound unavailable'; }
-});
-document.addEventListener('visibilitychange',()=>{ if(document.hidden && ambientEnabled) setAmbient(false); });
-
 // Two-step treatment explorer. Recommendations are menu navigation, never diagnosis.
 const finder = document.querySelector('[data-finder]');
 const finderPages = [...finder.querySelectorAll('[data-finder-page]')];
@@ -725,24 +699,68 @@ const ingredients = {
   serum:{num:'02',tag:'A MOMENT OF HYDRATION',title:'A drop of stillness.',description:'A light serum descends from the glass dropper, one golden bead at a time. The quiet, deliberate movement is part of the experience.',caption:'Texture · Weightless and fluid',tool:'tool-dropper.webp',image:'treatment-infusion.webp',alt:'A delicate serum droplet on a cheek'},
   finish:{num:'03',tag:'THE SOFT FINISH',title:'A gentle return.',description:'A soft cloth lifts the mask and a final layer of care completes the experience, leaving time to enjoy the moment before you leave.',caption:'Texture · Soft and comforting',tool:'tool-cloth.webp',image:'editorial-cloth.webp',alt:'A gloved hand holding a soft cloth'}
 };
-const ingredientImage=document.querySelector('[data-ingredient-image]');
-document.querySelectorAll('[data-ingredient]').forEach(button=>button.addEventListener('click',()=>{
-  const item=ingredients[button.dataset.ingredient];
-  document.querySelectorAll('[data-ingredient]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-  document.querySelector('[data-ingredient-number]').textContent=item.num;
-  document.querySelector('[data-ingredient-tag]').textContent=item.tag;
-  document.querySelector('[data-ingredient-title]').textContent=item.title;
-  document.querySelector('[data-ingredient-description]').textContent=item.description;
-  document.querySelector('[data-ingredient-caption]').textContent=item.caption;
-  ingredientImage.classList.remove('is-changing');
+const ingredientSection=document.querySelector('[data-ingredient-section]');
+const ingredientPin=ingredientSection.querySelector('[data-ingredient-pin]');
+const ingredientImage=ingredientSection.querySelector('[data-ingredient-image]');
+const ingredientButtons=[...ingredientSection.querySelectorAll('[data-ingredient]')];
+const ingredientKeys=ingredientButtons.map(button=>button.dataset.ingredient);
+const productStage=ingredientSection.querySelector('[data-product-stage]');
+const ingredientTool=productStage.querySelector('[data-ingredient-tool]');
+let ingredientCurrent=0;
+let ingredientFrame=false;
+let ingredientPinTop=0;
+function setIngredient(index) {
+  if(index===ingredientCurrent) return;
+  ingredientCurrent=index;
+  const key=ingredientKeys[index],item=ingredients[key];
+  ingredientButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+  for(const field of ['number','tag','title','description','caption']) {
+    ingredientSection.querySelector('[data-ingredient-'+field+']').textContent=item[field==='number'?'num':field];
+  }
   ingredientImage.src='./assets/'+item.image; ingredientImage.alt=item.alt;
-  const productStage=document.querySelector('[data-product-stage]');
-  productStage.dataset.productStage=button.dataset.ingredient;
-  const tool=productStage.querySelector('[data-ingredient-tool]');
-  tool.classList.remove('is-changing'); tool.src='./assets/'+item.tool;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>tool.classList.add('is-changing')));
-  requestAnimationFrame(()=>requestAnimationFrame(()=>ingredientImage.classList.add('is-changing')));
+  productStage.dataset.productStage=key;
+  ingredientTool.src='./assets/'+item.tool;
+  for(const image of [ingredientImage,ingredientTool]) {
+    image.classList.remove('is-changing');
+    // Restart the transition even when changing tabs quickly.
+    void image.offsetWidth;
+    image.classList.add('is-changing');
+  }
+}
+function updateIngredientPin() {
+  const pinned=!reducedMotion.matches;
+  ingredientSection.classList.toggle('is-pinned',pinned);
+  if(!pinned) return;
+  const headerHeight=header.offsetHeight;
+  ingredientPinTop=Math.min(headerHeight,innerHeight-ingredientPin.offsetHeight);
+  ingredientSection.style.setProperty('--ingredient-pin-top',ingredientPinTop+'px');
+  requestIngredient();
+}
+function renderIngredient() {
+  ingredientFrame=false;
+  if(reducedMotion.matches) return;
+  const distance=ingredientSection.offsetHeight-ingredientPin.offsetHeight;
+  const progress=clamp((ingredientPinTop-ingredientSection.getBoundingClientRect().top)/Math.max(1,distance));
+  setIngredient(Math.min(ingredientKeys.length-1,Math.floor(progress*ingredientKeys.length)));
+  ingredientSection.style.setProperty('--ingredient-progress',progress*100+'%');
+}
+function requestIngredient() {
+  if(!ingredientFrame){ingredientFrame=true;requestAnimationFrame(renderIngredient);}
+}
+ingredientButtons.forEach((button,index)=>button.addEventListener('click',()=>{
+  setIngredient(index);
+  if(reducedMotion.matches) return;
+  const distance=ingredientSection.offsetHeight-ingredientPin.offsetHeight;
+  const target=window.scrollY+ingredientSection.getBoundingClientRect().top-ingredientPinTop+distance*(index+.5)/ingredientKeys.length;
+  window.scrollTo({top:target,behavior:'instant'});
+  requestIngredient();
 }));
+for(const item of Object.values(ingredients)) for(const asset of [item.image,item.tool]) {const image=new Image();image.src='./assets/'+asset;}
+window.addEventListener('scroll',requestIngredient,{passive:true});
+window.addEventListener('resize',updateIngredientPin);
+reducedMotion.addEventListener('change',updateIngredientPin);
+if('ResizeObserver' in window) new ResizeObserver(updateIngredientPin).observe(ingredientPin);
+updateIngredientPin();
 
 document.querySelector('[data-booking-edit]').addEventListener('click',()=>{bookingResult.hidden=true;bookingForm.hidden=false;serviceChoice.focus();});
 
@@ -750,7 +768,7 @@ document.querySelector('[data-booking-edit]').addEventListener('click',()=>{book
 if ('IntersectionObserver' in window) {
   document.body.classList.add('motion-ready');
   const reveal = new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');reveal.unobserve(e.target);}}),{threshold:.14});
-  document.querySelectorAll('.editorial-gallery .treatment-image,.ingredient-visual,.section-intro>div,.trust-copy').forEach(el=>reveal.observe(el));
+  document.querySelectorAll('.editorial-gallery .treatment-image,.ingredient-visual,.section-intro>div').forEach(el=>reveal.observe(el));
 }
 const studioSection=document.querySelector('.studio');
 let studioFrame=false;
@@ -788,7 +806,6 @@ filmNav.forEach(button=>button.addEventListener('click',()=>{
 }));
 let editorialFrame=false;
 const interlude=document.querySelector('.cinema-interlude');
-const trustPortrait=document.querySelector('.trust-portrait');
 const visitTimeline=document.querySelector('[data-visit-timeline]');
 const finale=document.querySelector('.cinema-finale');
 function visibleProgress(element){const r=element.getBoundingClientRect();return clamp((innerHeight-r.top)/(innerHeight+r.height));}
@@ -807,7 +824,6 @@ function renderEditorial(){
   }
   const motion=!reducedMotion.matches;
   interlude.style.setProperty('--interlude-scale',motion?mix(.92,1.05,visibleProgress(interlude)):'1');
-  trustPortrait.style.setProperty('--trust-shift',motion?`${mix(15,-12,visibleProgress(trustPortrait))}px`:'0px');
   visitTimeline.style.setProperty('--visit-progress',motion?`${ease(between(visibleProgress(visitTimeline),.13,.75))*100}%`:'100%');
   finale.style.setProperty('--finale-shift',motion?`${mix(-24,24,visibleProgress(finale))}px`:'0px');
 }
